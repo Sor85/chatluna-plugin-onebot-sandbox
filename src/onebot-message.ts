@@ -64,6 +64,69 @@ export function toOneBotRawMessage(segments: SandboxOneBotMessageSegment[]): str
   }).join('')
 }
 
+export interface SandboxOneBotForwardNode {
+  type: 'node'
+  data: Record<string, unknown>
+}
+
+/** adapter-onebot 把带 `forward` 属性的 `<message>` 与 `<figure>` 发成合并转发（`send_*_forward_msg`）。 */
+export function isOneBotForwardElement(element: ReturnType<typeof h>): boolean {
+  return (element.type === 'message' && 'forward' in element.attrs) || element.type === 'figure'
+}
+
+/**
+ * 按 adapter-onebot 的 MessageEncoder 把转发元素编成 node 列表，连同它的行为一起复刻，插件在沙盒里看到的就是真实效果：
+ * 作者与引用 ID 记在整个转发上而不是单个节点上，所以前一个节点的 `<author>` 会沿用到后面没写作者的节点，
+ * 出现过 `<message id>` 之后的节点全部按引用节点发出；子 `<message>` 的属性只有 `time` 生效，
+ * 子 `<message>` 之外的内容合成一个节点，作者缺省为机器人；只有空白的节点不发。
+ */
+export function toOneBotForwardNodes(element: ReturnType<typeof h>, bot: { id: string; name: string }): SandboxOneBotForwardNode[] {
+  const nodes: SandboxOneBotForwardNode[] = []
+  const author: Record<string, unknown> = {}
+  let segments: SandboxOneBotMessageSegment[] = []
+  const flush = () => {
+    const first = segments[0]
+    if (first?.type === 'text') first.data.text = first.data.text.trimStart()
+    const last = segments.at(-1)
+    if (last?.type === 'text') last.data.text = last.data.text.trimEnd()
+    segments = segments.filter((segment) => segment.type !== 'text' || segment.data.text)
+    if (!segments.length && author.messageId === undefined) return
+    nodes.push(author.messageId !== undefined
+      ? { type: 'node', data: { id: author.messageId } }
+      : {
+          type: 'node',
+          data: {
+            name: String(author.name || bot.name),
+            uin: String(author.id || bot.id),
+            content: segments,
+            time: String(Math.floor((Number(author.time) || Date.now()) / 1000)),
+          },
+        })
+    segments = []
+  }
+  const render = (children: ReturnType<typeof h>[]) => {
+    for (const child of children) {
+      if (child.type === 'author') {
+        Object.assign(author, child.attrs)
+      } else if (child.type === 'message') {
+        flush()
+        if ('id' in child.attrs) {
+          author.messageId = String(child.attrs.id)
+        } else {
+          if ('time' in child.attrs) author.time = child.attrs.time
+          render(child.children)
+          flush()
+        }
+      } else {
+        segments.push(...toOneBotElementSegments(child))
+      }
+    }
+  }
+  render(element.children)
+  flush()
+  return nodes
+}
+
 function appendKoishiElement(result: SandboxOutboundMessage, element: ReturnType<typeof h>): void {
   if (element.type === 'text') {
     result.content += String(element.attrs.content ?? '')

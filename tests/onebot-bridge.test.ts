@@ -178,6 +178,40 @@ describe('Koishi 与 OneBot 机器人桥接', () => {
     await expect(bot.sendMessage('private:10099', '不是好友')).rejects.toThrow()
   })
 
+  it('Satori 合并转发元素与 adapter-onebot 一样发成 send_*_forward_msg，前后内容各成一条', async () => {
+    const { control } = await createControl()
+    const bot = control.bot
+    const ids = await bot.sendMessage('private:10001', [
+      h.text('罪证如下'),
+      h('message', { forward: true }, [
+        h('message', { time: 1700000000000 }, [h('author', { id: '10003', name: '捣乱者' }), h.text(' 第一条 ')]),
+        // adapter-onebot 的作者记在整个转发上：没写 <author> 的节点沿用上一个节点的作者。
+        h('message', {}, [h.text('第二条')]),
+      ]),
+      h.text('请处理'),
+    ])
+    expect(ids).toHaveLength(3)
+    const messages = control.getSnapshot().messages.filter(({ conversationId }) => conversationId === 'private:10001:20001')
+    expect(messages.map(({ content }) => content)).toEqual(['罪证如下', expect.any(String), '请处理'])
+    const forwardId = messages[1]?.forwardId
+    expect(forwardId).toBeTruthy()
+    expect(control.getForwardMessage({ operatorId: '10001', forwardId }).nodes).toMatchObject([
+      { userId: '10003', nickname: '捣乱者', content: '第一条', createdAt: new Date(1700000000000).toISOString() },
+      { userId: '10003', nickname: '捣乱者', content: '第二条' },
+    ])
+    expect((await control.getOneBotDebugStore().getRecords({ direction: 'action' })).records.map(({ action }) => action))
+      .toEqual(['send_private_msg', 'send_private_forward_msg', 'send_private_msg'])
+
+    // <figure> 同样是合并转发；没有 <author> 时作者是机器人自己。
+    await bot.sendMessage('30001', h('figure', {}, [h.text('机器人节点')]))
+    const figure = control.getSnapshot().messages.filter(({ conversationId }) => conversationId === 'group:30001').at(-1)
+    expect(control.getForwardMessage({ operatorId: '10001', forwardId: figure?.forwardId }).nodes)
+      .toMatchObject([{ userId: bot.selfId, content: '机器人节点' }])
+
+    bot.updateImplementation('napcat', ['message.forward.send'])
+    await expect(bot.sendMessage('private:10001', h('message', { forward: true }, [h.text('禁用')]))).rejects.toThrow('能力已被禁用')
+  })
+
   it('群聊消息提供昵称唤醒所需的标准 Session 字段', async () => {
     const { app, control } = await createControl()
     let captured: {

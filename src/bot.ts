@@ -3,8 +3,10 @@ import type { Context } from 'cordis'
 import { Bot, type Fragment, h, Universal } from '@satorijs/core'
 import type { SandboxControlService } from './control-service'
 import {
+  isOneBotForwardElement,
   parseKoishiOutboundMessage,
   parseOneBotOutboundMessage,
+  toOneBotForwardNodes,
   toOneBotMessageSegments,
   toOneBotRawMessage,
   type SandboxOutboundMediaSource,
@@ -954,15 +956,51 @@ export class SandboxBot extends Bot<any, SandboxBot.Config> {
       },
     })
     const transformed = await renderSession.transform(h.normalize(fragment))
-    const message = parseKoishiOutboundMessage(transformed)
+    // 与 adapter-onebot 一样，转发元素单独发成一条合并转发，它前后的内容各自成一条消息。
+    const messageIds: string[] = []
+    let pending: h[] = []
+    for (const element of transformed) {
+      if (!isOneBotForwardElement(element)) {
+        pending.push(element)
+        continue
+      }
+      messageIds.push(...await this.sendOutboundElements(channelId, conversationId, pending))
+      pending = []
+      messageIds.push(await this.sendOutboundForward(channelId, conversationId, element))
+    }
+    messageIds.push(...await this.sendOutboundElements(channelId, conversationId, pending))
+    return messageIds
+  }
+
+  private async sendOutboundElements(channelId: string, conversationId: string, elements: h[]): Promise<string[]> {
+    const message = parseKoishiOutboundMessage(elements)
     if (!message.content && !message.mediaSources.length) return []
-    // ChatLuna 与 Koishi 插件经 Satori sendMessage 发消息，不经过 action 层；真实适配器在这里会发出
-    // send_group_msg / send_private_msg，调试页按这一形态补记，否则机器人的回复在调试记录里不可见。
-    const action = resolveConversation(this.control.getSnapshot(), conversationId)?.type === 'group' ? 'send_group_msg' : 'send_private_msg'
-    const payload = { channel_id: channelId, message: transformed.join('') }
+    const group = resolveConversation(this.control.getSnapshot(), conversationId)?.type === 'group'
+    const payload = { channel_id: channelId, message: elements.join('') }
+    return [await this.recordOutbound(conversationId, group ? 'send_group_msg' : 'send_private_msg', payload, () => this.deliverOutboundMessage(conversationId, message))]
+  }
+
+  /** 节点按 adapter-onebot 编码后走 send_forward_msg 同一套解析与能力表，实现禁用合并转发时照样报错。 */
+  private async sendOutboundForward(channelId: string, conversationId: string, element: h): Promise<string> {
+    const group = resolveConversation(this.control.getSnapshot(), conversationId)?.type === 'group'
+    const action = group ? 'send_group_forward_msg' : 'send_private_forward_msg'
+    const messages = toOneBotForwardNodes(element, { id: this.selfId, name: this.user?.name || this.selfId })
+    return this.recordOutbound(conversationId, action, { channel_id: channelId, messages }, async () => {
+      resolveOneBotAction(this.implementation, this.disabledCapabilities, action)
+      this.getVisibleConversation(conversationId)
+      const nodes = await this.parseOneBotForwardNodes(messages)
+      return (await this.control.applyForwardMessage({ operatorId: this.selfId, conversationId, nodes })).messageId
+    })
+  }
+
+  /**
+   * ChatLuna 与 Koishi 插件经 Satori sendMessage 发消息，不经过 action 层；真实适配器在这里会发出
+   * send_group_msg / send_private_msg（转发是 send_*_forward_msg），调试页按这一形态补记，否则机器人的回复在调试记录里不可见。
+   */
+  private async recordOutbound(conversationId: string, action: string, payload: Record<string, unknown>, deliver: () => Promise<string>): Promise<string> {
     const startedAt = Date.now()
     try {
-      const messageId = await this.deliverOutboundMessage(conversationId, message)
+      const messageId = await deliver()
       const conversationObservation = this.observeConversation({ conversationId })
       this.control.recordOneBotDebug({
         botId: this.selfId,
@@ -976,7 +1014,7 @@ export class SandboxBot extends Bot<any, SandboxBot.Config> {
         result: { status: 'ok', retcode: 0, data: { message_id: getOneBotMessageId(this.implementation, messageId) } },
         ...(conversationObservation ? { conversationObservation } : {}),
       })
-      return [getSatoriMessageId(this.implementation, messageId)]
+      return getSatoriMessageId(this.implementation, messageId)
     } catch (error) {
       this.control.recordOneBotDebug({
         botId: this.selfId,
