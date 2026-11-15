@@ -73,7 +73,7 @@ ChatLuna v2 外部插件：在 WebUI 中提供模拟 QQ（OneBot v11）环境，
 先在本仓库执行 `node scripts/sync-to-v2.mjs --once`（或保持监听模式运行），再在 v2 仓库执行：
 
 - 构建（v2 根目录）：`yarn yakumo build onebot-sandbox`
-- 测试（`external/onebot-sandbox` 目录）：`../../node_modules/.bin/vitest run`
+- 测试（`external/onebot-sandbox` 目录）：`yarn test`（使用插件声明的 vitest，根目录 vitest 大版本可能不同）
 - 类型检查（`external/onebot-sandbox` 目录）：`../../node_modules/.bin/tsc -p tsconfig.json --noEmit` 与 `-p tsconfig.client.json`
 - 本仓库没有 `node_modules`，测试、类型检查与构建都不能直接在这里跑：tsc 和 vitest 按文件真实路径向上找依赖，只有放在 v2 仓库里才能找到。
 
