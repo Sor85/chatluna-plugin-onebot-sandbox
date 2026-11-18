@@ -91,7 +91,8 @@
 .sandbox-space-create { place-items: center; place-content: center; gap: 10px; border-style: dashed; color: var(--sandbox-muted); }
 
 /* 已访问空间克隆离开前的真实工作区 DOM；未访问的空间用固定 1440×760 画布按快照渲染。两者都由 JS 按 contain 居中，卡片比例变化时完整页面不会被裁掉。 */
-.sandbox-space-thumbnail { position: relative; height: 190px; min-height: 190px; overflow: hidden; background: var(--background); pointer-events: none; }
+/* 缩略图尺寸固定，contain: strict 把里面的重排（预览重绘、AI 光标按 top/left 游走）关在卡片内，不波及整个网格。 */
+.sandbox-space-thumbnail { position: relative; height: 190px; min-height: 190px; overflow: hidden; background: var(--background); pointer-events: none; contain: strict; }
 .sandbox-space-thumbnail-host { position: absolute; inset: 0; overflow: hidden; }
 .sandbox-space-thumbnail-live,
 .sandbox-space-thumbnail-preview { position: absolute; top: 0; left: 0; display: flex; margin: 0; transform-origin: 0 0; }

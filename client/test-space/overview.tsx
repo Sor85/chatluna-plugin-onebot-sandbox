@@ -20,6 +20,8 @@ type Filter = 'all' | SandboxTestSpaceStatus
 const FILTERS: Filter[] = ['all', 'running', 'taken-over', 'completed', 'failed']
 const PREVIEW_WIDTH = 1440
 const PREVIEW_HEIGHT = 760
+/** 卡片进入总览视口上下这么远就挂载缩略画面，滚到眼前时已经画好。 */
+const NEAR_MARGIN = 480
 
 /** 缩略图里的工作区只负责绘制，任何打开二级面的意图都不响应。 */
 const NOOP_DIALOGS: SandboxDialogs = {
@@ -58,6 +60,8 @@ export function SpaceOverview({ spaces, mainStore, captures, exitZoom, launching
   const base = mainView.workspace
   const previews = usePreviewStores(spaces, base)
   const visible = filter === 'all' ? spaces : spaces.filter((space) => space.status === filter)
+  // 退回总览时 zoomOverviewIn 在本组件的 layout effect 里读这张卡片的缩略画面，比子组件按视口补挂载更早，所以直接挂载。
+  const exitKey = exitZoom.current?.key
   const filterItems = FILTERS.map((value) => ({ value, label: t(`sandbox.spaces.filter.${value}`) }))
 
   // 进入动画没播完就退回时总览不重新挂载，launching 由有变无也要补一次退回动画。
@@ -105,7 +109,7 @@ export function SpaceOverview({ spaces, mainStore, captures, exitZoom, launching
 
       <div className="sandbox-space-grid">
         <article className="sandbox-space-card is-main" data-space-id="main" tabIndex={0} onClick={openCard()} onKeyDown={openCard()}>
-          <SpaceThumbnail capture={captures['main']} store={base ? mainStore : undefined} />
+          <SpaceThumbnail capture={captures['main']} store={base ? mainStore : undefined} eager={exitKey === 'main'} />
           <footer>
             <div className="min-w-0">
               <strong className="truncate">{t('sandbox.spaces.main.name')}</strong>
@@ -126,7 +130,7 @@ export function SpaceOverview({ spaces, mainStore, captures, exitZoom, launching
               onClick={openCard(space.id)}
               onKeyDown={openCard(space.id)}
             >
-              <SpaceThumbnail capture={captures[space.id]} store={base ? previews.get(space.id) : undefined} running={running} />
+              <SpaceThumbnail capture={captures[space.id]} store={base ? previews.get(space.id) : undefined} running={running} eager={exitKey === space.id} />
               <footer>
                 <div className="min-w-0">
                   <strong className="truncate">{space.name}</strong>
@@ -191,51 +195,58 @@ function usePreviewStores(spaces: SandboxTestSpaceSummary[], base: SandboxWorksp
 /**
  * 卡片缩略图。真实画面的克隆与快照渲染的工作区都按 contain 缩放居中：卡片与页面宽高比不一致时
  * 保留留白，不裁掉页面区域。
+ *
+ * 每张缩略图都是一整份工作区，空间一多开销就很可观：用 memo 隔开总览的重渲染（主环境信号、轮询换列表），
+ * 只有自己的 store 变化时才重绘；离视口较远的卡片先不挂载画面，接近视口时再挂上，挂上后不再卸载。
  */
-function SpaceThumbnail({ capture, store, running }: {
+const SpaceThumbnail = React.memo(function SpaceThumbnail({ capture, store, running, eager }: {
   capture?: WorkspaceThumbnailCapture
   store?: WorkspaceStore
   running?: boolean
+  eager?: boolean
 }) {
   const frame = React.useRef<HTMLDivElement>(null)
   const host = React.useRef<HTMLDivElement>(null)
   const preview = React.useRef<HTMLDivElement>(null)
+  const near = useNearViewport(frame, eager)
+  const shownCapture = near ? capture : undefined
+  const shownStore = near ? store : undefined
 
   const scale = React.useCallback(() => {
     const container = frame.current
-    const element = capture ? host.current?.firstElementChild : preview.current
+    const element = shownCapture ? host.current?.firstElementChild : preview.current
     if (!container || !(element instanceof HTMLElement)) return
     // 进入总览时卡片正在做 transform 动画，getBoundingClientRect 会读到过渡帧尺寸；用不受祖先变换影响的布局尺寸。
     const transform = calculateContainedWorkspaceThumbnailTransform({
       containerWidth: container.clientWidth,
       containerHeight: container.clientHeight,
-      canvasWidth: capture?.width ?? PREVIEW_WIDTH,
-      canvasHeight: capture?.height ?? PREVIEW_HEIGHT,
+      canvasWidth: shownCapture?.width ?? PREVIEW_WIDTH,
+      canvasHeight: shownCapture?.height ?? PREVIEW_HEIGHT,
     })
     if (!transform) return
-    if (capture) {
-      element.style.width = `${capture.width}px`
-      element.style.height = `${capture.height}px`
+    if (shownCapture) {
+      element.style.width = `${shownCapture.width}px`
+      element.style.height = `${shownCapture.height}px`
     }
     element.style.transform = `translate(${transform.left}px, ${transform.top}px) scale(${transform.scale})`
-  }, [capture])
+  }, [shownCapture])
 
   React.useLayoutEffect(() => {
     const target = host.current
     if (!target) return
     target.replaceChildren()
-    if (!capture) return
-    const element = instantiateWorkspaceThumbnail(capture)
+    if (!shownCapture) return
+    const element = instantiateWorkspaceThumbnail(shownCapture)
     target.append(element)
     scale()
     // scrollTop/scrollLeft 只有在克隆节点接入文档、完成布局后才会生效。
-    const frameId = requestAnimationFrame(() => restoreWorkspaceThumbnailScroll(capture, element))
+    const frameId = requestAnimationFrame(() => restoreWorkspaceThumbnailScroll(shownCapture, element))
     return () => cancelAnimationFrame(frameId)
-  }, [capture, scale])
+  }, [shownCapture, scale])
 
-  // 快照预览要等 store 就绪才挂载（刷新后直接落在总览时主环境还没读完），挂上那一刻卡片尺寸不变，
+  // 快照预览要等 store 就绪、卡片接近视口才挂载（刷新后直接落在总览时主环境还没读完），挂上那一刻卡片尺寸不变，
   // ResizeObserver 不会触发，所以把预览是否在场也作为依赖，挂上后补算一次缩放。
-  const previewMounted = !capture && store !== undefined
+  const previewMounted = !shownCapture && shownStore !== undefined
   React.useLayoutEffect(() => {
     scale()
     const container = frame.current
@@ -248,9 +259,9 @@ function SpaceThumbnail({ capture, store, running }: {
   return (
     <div ref={frame} className="sandbox-space-thumbnail" aria-hidden="true">
       <div ref={host} className="sandbox-space-thumbnail-host" />
-      {!capture && store && (
+      {!shownCapture && shownStore && (
         <div ref={preview} inert className="sandbox-space-thumbnail-preview">
-          <SandboxProvider store={store} dialogs={NOOP_DIALOGS}>
+          <SandboxProvider store={shownStore} dialogs={NOOP_DIALOGS}>
             <PreviewWorkspace />
           </SandboxProvider>
         </div>
@@ -259,6 +270,36 @@ function SpaceThumbnail({ capture, store, running }: {
       {running && <AgentCursor size={16} />}
     </div>
   )
+})
+
+/**
+ * 缩略图所在卡片是否已接近总览视口。挂载时先同步量一次，视口内的卡片在首帧绘制前就挂上画面，
+ * 不会先空一帧；其余卡片交给 IntersectionObserver。观察整张卡片而不是缩略图：卡片带
+ * `content-visibility: auto`，视口外时里面的元素不做布局。
+ */
+function useNearViewport(target: React.RefObject<HTMLElement | null>, eager = false) {
+  const [near, setNear] = React.useState(eager)
+  React.useLayoutEffect(() => {
+    if (near || eager) {
+      if (!near) setNear(true)
+      return
+    }
+    const card = target.current?.closest<HTMLElement>('.sandbox-space-card')
+    if (!card) return
+    const root = card.closest<HTMLElement>('.sandbox-space-overview')
+    const box = card.getBoundingClientRect()
+    const bounds = root?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight)
+    if (box.bottom >= bounds.top - NEAR_MARGIN && box.top <= bounds.bottom + NEAR_MARGIN) {
+      setNear(true)
+      return
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setNear(true)
+    }, { root, rootMargin: `${NEAR_MARGIN}px 0px` })
+    observer.observe(card)
+    return () => observer.disconnect()
+  }, [near, eager, target])
+  return near
 }
 
 function PreviewWorkspace() {
