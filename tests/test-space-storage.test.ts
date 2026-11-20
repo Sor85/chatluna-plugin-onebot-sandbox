@@ -112,6 +112,20 @@ describe('空间媒体目录随空间回收', () => {
     expect(existsSync(dirname(directory))).toBe(false)
   })
 
+  it('deleteAllSpaces 删除全部空间及其媒体目录', async () => {
+    const { service } = await createService()
+    const first = service.createSpace({ name: '空间一' })
+    const second = service.createSpace({ name: '空间二' })
+    const directories = [first.control.getMediaDirectory(), second.control.getMediaDirectory()]
+
+    expect(service.deleteAllSpaces()).toBe(2)
+    expect(service.listSpaces()).toEqual([])
+    await Promise.all([first.control.waitForPersistence(), second.control.waitForPersistence()])
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    for (const directory of directories) expect(existsSync(dirname(directory))).toBe(false)
+    expect(service.deleteAllSpaces()).toBe(0)
+  })
+
   it('内存模式下关机会清理仍存活空间的媒体目录', async () => {
     const { app, service } = await createService()
     const created = service.createSpace({ name: '空间' })

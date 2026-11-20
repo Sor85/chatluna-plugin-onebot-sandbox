@@ -242,6 +242,13 @@ export class SandboxTestSpaceService {
     this.syncOccupation()
   }
 
+  /** WebUI 总览的「清空全部」：逐个走 deleteSpace，主环境不在其中。返回删除的空间数。 */
+  deleteAllSpaces(): number {
+    const ids = [...this.spaces.keys()]
+    for (const id of ids) this.deleteSpace(id)
+    return ids.length
+  }
+
   private setStatus(spaceId: string, status: 'running' | 'taken-over'): SandboxTestSpaceSummary {
     const space = this.requireSpace(spaceId)
     if (space.status === 'completed' || space.status === 'failed') throw new SandboxDomainError('请先重新激活已结束空间')

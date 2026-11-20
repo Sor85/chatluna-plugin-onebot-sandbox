@@ -185,6 +185,13 @@ export function SandboxApp() {
     await reloadSpaces()
   })
 
+  const clearSpaces = () => runSpaceTask(async () => {
+    await invoke('onebot-sandbox.delete-all-test-spaces', undefined)
+    for (const key of stores.current.keys()) if (key !== 'main') stores.current.delete(key)
+    setCaptures(({ main }): Record<string, WorkspaceThumbnailCapture> => main ? { main } : {})
+    await reloadSpaces()
+  })
+
   const createSpace = () => runSpaceTask(async () => {
     const created = await invoke('onebot-sandbox.create-test-space', {})
     await reloadSpaces()
@@ -264,6 +271,7 @@ export function SandboxApp() {
               onEnter={(id) => void runSpaceTask(() => enterSpace(id))}
               onCreate={() => void createSpace()}
               onAction={(action, id) => void actOnSpace(action, id)}
+              onClearAll={() => void clearSpaces()}
             />
           )}
           {view === 'settings' ? <SettingsPage /> : view === 'spaces' ? null : viewState.workspace ? (

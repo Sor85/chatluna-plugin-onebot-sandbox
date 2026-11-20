@@ -42,7 +42,7 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { month: '2-digit', day: '
  * `exitZoom` 是从空间退回总览时留下的起点：挂载后让对应卡片从工作区位置缩回网格位，其余卡片错落浮现（`zoom.ts`）。
  * `launching` 表示正在进入某个空间：总览脱离文档流垫在工作区背后播完推近淡出。
  */
-export function SpaceOverview({ spaces, mainStore, captures, exitZoom, launching, onEnter, onCreate, onAction }: {
+export function SpaceOverview({ spaces, mainStore, captures, exitZoom, launching, onEnter, onCreate, onAction, onClearAll }: {
   spaces: SandboxTestSpaceSummary[]
   mainStore: WorkspaceStore
   captures: Readonly<Record<string, WorkspaceThumbnailCapture>>
@@ -51,6 +51,7 @@ export function SpaceOverview({ spaces, mainStore, captures, exitZoom, launching
   onEnter(spaceId?: string): void
   onCreate(): void
   onAction(action: SpaceCardAction, spaceId: string): void
+  onClearAll(): void
 }) {
   const t = useT()
   const [filter, setFilter] = React.useState<Filter>('all')
@@ -99,12 +100,21 @@ export function SpaceOverview({ spaces, mainStore, captures, exitZoom, launching
     >
       <header className="sandbox-space-toolbar">
         <p>{t('sandbox.spaces.summary', { count: spaces.length })}</p>
-        <Select value={filter} onValueChange={(value) => value && setFilter(value as Filter)} items={filterItems}>
-          <SelectTrigger className="w-36" aria-label={t('sandbox.spaces.filterLabel')}><SelectValue /></SelectTrigger>
-          <SelectContent className="sandbox-glass">
-            {filterItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2">
+          <Select value={filter} onValueChange={(value) => value && setFilter(value as Filter)} items={filterItems}>
+            <SelectTrigger className="w-36" aria-label={t('sandbox.spaces.filterLabel')}><SelectValue /></SelectTrigger>
+            <SelectContent className="sandbox-glass">
+              {filterItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {/* 不跟随筛选：清空的是全部测试空间，主环境不在其中。 */}
+          <Button variant="outline" disabled={spaces.length === 0} onClick={() => setConfirm({
+            title: t('sandbox.spaces.clearAllTitle'),
+            description: t('sandbox.spaces.clearAllDescription', { count: spaces.length }),
+            action: t('sandbox.spaces.clearAll'),
+            onConfirm: onClearAll,
+          })}><Trash2Icon data-icon="inline-start" />{t('sandbox.spaces.clearAll')}</Button>
+        </div>
       </header>
 
       <div className="sandbox-space-grid">

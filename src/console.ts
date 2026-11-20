@@ -407,5 +407,6 @@ export function registerConsole(
     registerListener('onebot-sandbox.terminate-test-space', ({ spaceId }) => testSpaces.terminateSpace(spaceId))
     registerListener('onebot-sandbox.reactivate-test-space', ({ spaceId }) => testSpaces.reactivateSpace(spaceId))
     registerListener('onebot-sandbox.delete-test-space', ({ spaceId }) => testSpaces.deleteSpace(spaceId))
+    registerListener('onebot-sandbox.delete-all-test-spaces', () => ({ deleted: testSpaces.deleteAllSpaces() }))
   }
 }

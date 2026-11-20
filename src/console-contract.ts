@@ -121,6 +121,7 @@ export interface SandboxTestSpaceConsoleEvents {
   'onebot-sandbox.terminate-test-space': (input: { spaceId: string }) => SandboxTestSpaceSummary
   'onebot-sandbox.reactivate-test-space': (input: { spaceId: string }) => SandboxTestSpaceSummary
   'onebot-sandbox.delete-test-space': (input: { spaceId: string }) => void
+  'onebot-sandbox.delete-all-test-spaces': () => { deleted: number }
 }
 
 /** 机器人预设：编辑机器人时可选的 ChatLuna 预设与沙盒写下的切换。 */
