@@ -3,7 +3,7 @@ import type { PermissionRule } from '@chatluna/permission'
 import type { SandboxUser } from '../types'
 
 /**
- * 工具门禁按 actor/speakers 重建身份，不读取入站 Session 的 user 行。用户等级因此注册成权限服务的
+ * 工具门禁按 principal/actor 重建身份，不读取入站 Session 的 user 行。用户等级因此注册成权限服务的
  * 临时规则，只命中当前场景正在运行的沙盒机器人；不写平台用户表或全局 setLevel，避免影响真实账号。
  * 子作用域随 permissions 重载，场景与用户设置不跟着重建。等级未设置时完全沿用宿主权限。
  */

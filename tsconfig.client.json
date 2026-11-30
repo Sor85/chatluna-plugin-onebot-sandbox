@@ -12,7 +12,7 @@
         "isolatedModules": true,
         "noEmit": true,
         "rootDir": ".",
-        "types": ["vite/client", "@cordisjs/unyaml/types"]
+        "types": ["vite/client"]
     },
     "include": ["client", "src"]
 }

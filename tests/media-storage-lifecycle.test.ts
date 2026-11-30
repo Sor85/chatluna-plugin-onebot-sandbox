@@ -46,7 +46,7 @@ describe('在途上传的媒体不会被场景变更回收', () => {
   it('上传后先发生其他场景变更，再引用该媒体仍能发送成功', async () => {
     const mediaDirectory = await makeTemporaryDirectory('sandbox-pin-')
     const { control, conversation, user } = await createControl({ mediaDirectory })
-    const media = control.storeMedia({
+    const media = await control.storeMedia({
       fileName: 'probe.png',
       mimeType: 'image/png',
       dataBase64: Buffer.from('probe-payload-unique').toString('base64'),
@@ -67,7 +67,7 @@ describe('在途上传的媒体不会被场景变更回收', () => {
   it('媒体进入场景后解除钉住，删除引用后可以正常回收', async () => {
     const mediaDirectory = await makeTemporaryDirectory('sandbox-unpin-')
     const { control, conversation, user } = await createControl({ mediaDirectory })
-    const media = control.storeMedia({
+    const media = await control.storeMedia({
       fileName: 'once.png',
       mimeType: 'image/png',
       dataBase64: Buffer.from('reclaimable-payload').toString('base64'),
@@ -82,11 +82,11 @@ describe('在途上传的媒体不会被场景变更回收', () => {
   it('钉住数量超过上限后最旧的在途上传重新变成可回收孤儿', async () => {
     const directory = await makeTemporaryDirectory('sandbox-pin-cap-')
     const storage = new SandboxMediaStorage(directory, 2)
-    const ids = ['a', 'b', 'c'].map((seed) => storage.save({
+    const ids = await Promise.all(['a', 'b', 'c'].map((seed) => storage.save({
       fileName: `${seed}.txt`,
       mimeType: 'text/plain',
       dataBase64: Buffer.from(`payload-${seed}`).toString('base64'),
-    }))
+    })))
     for (const media of ids) storage.pin(media.id)
     expect(ids.map(({ id }) => storage.isPinned(id))).toEqual([false, true, true])
 
@@ -105,7 +105,7 @@ describe('场景快照只保存媒体元数据', () => {
     const mediaDirectory = await makeTemporaryDirectory('sandbox-meta-')
     const { control, conversation, user } = await createControl({ mediaDirectory })
     const dataBase64 = Buffer.from('X'.repeat(4096)).toString('base64')
-    const media = control.storeMedia({ fileName: 'p.png', mimeType: 'image/png', dataBase64 })
+    const media = await control.storeMedia({ fileName: 'p.png', mimeType: 'image/png', dataBase64 })
 
     await control.sendStoredMediaMessage({
       operatorId: user.id,
@@ -123,7 +123,7 @@ describe('场景快照只保存媒体元数据', () => {
     const mediaDirectory = await makeTemporaryDirectory('sandbox-meta-forward-')
     const { control, conversation, user } = await createControl({ mediaDirectory })
     const dataBase64 = Buffer.from('Y'.repeat(4096)).toString('base64')
-    const media = control.storeMedia({ fileName: 'f.png', mimeType: 'image/png', dataBase64 })
+    const media = await control.storeMedia({ fileName: 'f.png', mimeType: 'image/png', dataBase64 })
 
     await control.sendForwardMessage({
       operatorId: user.id,

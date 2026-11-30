@@ -622,8 +622,8 @@ export class SandboxControlService {
     return this.mediaStorage.maxSize
   }
 
-  storeMedia(input: { fileName: string; mimeType: string; dataBase64: string }): SandboxMedia {
-    const media = this.mediaStorage.save(input)
+  async storeMedia(input: { fileName: string; mimeType: string; dataBase64: string }): Promise<SandboxMedia> {
+    const media = await this.mediaStorage.save(input)
     // 上传与发送是两步契约（MCP upload_media → send_message）。钉住正文，
     // 否则两步之间的任意场景变更会把尚未被引用的媒体当成孤儿回收。
     this.mediaStorage.pin(media.id)
@@ -673,7 +673,7 @@ export class SandboxControlService {
 
   private saveAvatar(fileName: string, mimeType: string, dataBase64: string): string {
     if (!mimeType.startsWith('image/')) throw new SandboxDomainError(`头像必须是图片：${mimeType || '未知类型'}`)
-    return this.mediaStorage.save({ fileName, mimeType, dataBase64 }).reference
+    return this.mediaStorage.saveImage({ fileName, mimeType, dataBase64 }).reference
   }
 
   private ensureStableAvatars(): boolean {
@@ -703,7 +703,7 @@ export class SandboxControlService {
     if (!avatar) return
     const current = avatar.reference
     if (this.hasManagedAvatar(current)) return current
-    const restored = this.mediaStorage.save({
+    const restored = this.mediaStorage.saveImage({
       fileName: `builtin-${avatar.kind}-${avatar.id}.png`,
       mimeType: 'image/png',
       dataBase64: avatar.png,
@@ -757,10 +757,10 @@ export class SandboxControlService {
     throw new SandboxDomainError('外部头像 URL 需要先通过 importAvatar 导入受管媒体')
   }
 
-  storeMediaBatch(inputs: Array<{ fileName: string; mimeType: string; dataBase64: string }>): SandboxMedia[] {
+  async storeMediaBatch(inputs: Array<{ fileName: string; mimeType: string; dataBase64: string }>): Promise<SandboxMedia[]> {
     const media: SandboxMedia[] = []
     try {
-      for (const input of inputs) media.push(this.storeMedia(input))
+      for (const input of inputs) media.push(await this.storeMedia(input))
       return media
     } catch (error) {
       for (const item of media) this.mediaStorage.remove(item)
@@ -1987,18 +1987,21 @@ export class SandboxControlService {
   }
 
   async sendMediaMessage(input: SendMediaMessageInput): Promise<SendMessageResult> {
-    const { result, delivery } = this.startMediaMessageSend(input)
+    const { result, delivery } = await this.startMediaMessageSend(input)
     await delivery
     return { ...result, revision: this.scene.revision }
   }
 
-  startMediaMessageSend(input: SendMediaMessageInput): { result: SendMessageResult; delivery: Promise<void> } {
+  async startMediaMessageSend(input: SendMediaMessageInput): Promise<{ result: SendMessageResult; delivery: Promise<void> }> {
     if (!input.media.length) throw new SandboxDomainError('至少需要一个媒体文件')
     // 先校验会话与操作者，再落盘媒体；中途任一文件校验失败时清理已写入的文件，避免留下孤儿媒体。
-    const context = this.getMessageContext(input)
+    this.getMessageContext(input)
     const media: SandboxMedia[] = []
+    let context: SandboxMessageContext
     try {
-      for (const file of input.media) media.push(this.storeMedia(file))
+      for (const file of input.media) media.push(await this.storeMedia(file))
+      // 落盘要等 SILK 识别，期间场景可能变化，按最新场景重新校验后再落库。
+      context = this.getMessageContext(input)
     } catch (error) {
       for (const saved of media) this.mediaStorage.remove(saved)
       throw error

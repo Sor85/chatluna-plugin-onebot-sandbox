@@ -266,7 +266,7 @@ export function registerConsole(
   })
   registerListener('onebot-sandbox.send-media-message', async (input) => {
     // 与发送文字同一套后台投递语义，失败同样由投递模块留痕。
-    const { delivery } = (await resolveReadyControl(input, true)).startMediaMessageSend(assertInteractionInput(withoutSpaceId(input)) as SendMediaMessageInput)
+    const { delivery } = await (await resolveReadyControl(input, true)).startMediaMessageSend(assertInteractionInput(withoutSpaceId(input)) as SendMediaMessageInput)
     delivery.catch(() => {})
     return getWorkspace({ spaceId: input.spaceId, operatorId: input.operatorId })
   })

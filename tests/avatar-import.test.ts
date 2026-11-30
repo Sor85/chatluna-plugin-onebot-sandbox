@@ -36,7 +36,7 @@ describe('自定义头像受管媒体导入', () => {
     const dataUrl = `data:image/png;base64,${Buffer.from('user-avatar').toString('base64')}`
     control.createUser({ id: '10098', name: 'Data 用户', avatar: dataUrl })
     control.createBot({ id: '20098', name: 'Base64 机器人', implementation: 'llbot', enabled: true, avatar: `base64://${Buffer.from('bot-avatar').toString('base64')}` })
-    const uploaded = control.storeMedia({ fileName: 'group.png', mimeType: 'image/png', dataBase64: Buffer.from('group-avatar').toString('base64') })
+    const uploaded = await control.storeMedia({ fileName: 'group.png', mimeType: 'image/png', dataBase64: Buffer.from('group-avatar').toString('base64') })
     control.createGroup({ id: '30098', name: '头像群', avatar: uploaded.reference, members: [{ participantId: '10098', role: 'owner' }] })
 
     const snapshot = control.getSnapshot()

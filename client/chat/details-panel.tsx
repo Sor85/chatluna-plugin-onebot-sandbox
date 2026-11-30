@@ -7,12 +7,14 @@ import {
   ContextMenuContent,
   ContextMenuTrigger,
   Input,
+  Textarea,
+} from '@chatluna/ui-kit'
+import {
   ResizableHandle,
   type ResizableLayout,
   ResizablePanel,
   ResizablePanelGroup,
-  Textarea,
-} from '@chatluna/ui-kit'
+} from '@chatluna/ui-kit/components/resizable'
 import { readStored, writeStored } from '@chatluna/ui-storage'
 import { useT } from '../i18n'
 import { SandboxAvatar } from '../shared/avatar'

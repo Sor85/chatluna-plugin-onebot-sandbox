@@ -50,16 +50,16 @@ describe('可配置单文件大小上限', () => {
     const path = await directory()
     expect(new SandboxMediaStorage(path).maxSize).toBe(DEFAULT_MEDIA_MAX_SIZE)
     const storage = new SandboxMediaStorage(path, undefined, 12 * MEBIBYTE)
-    expect(storage.save(mediaInput(12 * MEBIBYTE)).size).toBe(12 * MEBIBYTE)
-    expect(() => storage.save(mediaInput(12 * MEBIBYTE + 1))).toThrow('媒体大小不能超过 12 MiB')
+    expect((await storage.save(mediaInput(12 * MEBIBYTE))).size).toBe(12 * MEBIBYTE)
+    await expect(storage.save(mediaInput(12 * MEBIBYTE + 1))).rejects.toThrow('媒体大小不能超过 12 MiB')
   })
 
   it('下调只限制新媒体，不阻止读取已经保存的大文件', async () => {
     const path = await directory()
-    const saved = new SandboxMediaStorage(path, undefined, 2 * MEBIBYTE).save(mediaInput(2 * MEBIBYTE))
+    const saved = await new SandboxMediaStorage(path, undefined, 2 * MEBIBYTE).save(mediaInput(2 * MEBIBYTE))
     const smaller = new SandboxMediaStorage(path, undefined, MEBIBYTE)
     expect(Buffer.from(smaller.read(saved).dataBase64, 'base64')).toHaveLength(2 * MEBIBYTE)
-    expect(() => smaller.save(mediaInput(MEBIBYTE + 1))).toThrow('媒体大小不能超过 1 MiB')
+    await expect(smaller.save(mediaInput(MEBIBYTE + 1))).rejects.toThrow('媒体大小不能超过 1 MiB')
   })
 
   it('主环境、测试空间与工作区下发使用同一字节上限', async () => {
@@ -67,7 +67,7 @@ describe('可配置单文件大小上限', () => {
     const space = spaces.createSpace({ name: '媒体限额空间' })
     expect(control.mediaMaxSize).toBe(12 * MEBIBYTE)
     expect(space.control.mediaMaxSize).toBe(12 * MEBIBYTE)
-    expect(space.control.storeMedia(mediaInput(11 * MEBIBYTE)).size).toBe(11 * MEBIBYTE)
+    expect((await space.control.storeMedia(mediaInput(11 * MEBIBYTE))).size).toBe(11 * MEBIBYTE)
     const callbacks = new Map<string, (...args: any[]) => any>()
     const registrar: SandboxConsoleRegistrar = {
       addEntry() {}, broadcast() {},

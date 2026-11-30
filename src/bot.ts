@@ -1045,7 +1045,7 @@ export class SandboxBot extends Bot<any, SandboxBot.Config> {
           conversationId,
           content: message.content,
           replyToMessageId,
-          media: this.control.storeMediaBatch(mediaInputs),
+          media: await this.control.storeMediaBatch(mediaInputs),
         })
       : await this.control.sendMessage({
           operatorId: this.selfId,
@@ -1576,7 +1576,7 @@ export class SandboxBot extends Bot<any, SandboxBot.Config> {
 
   // 复用已有 sandbox-media 引用，其余来源走 resolveOutboundMedia + storeMediaBatch，与普通出站消息一致。
   private async resolveForwardNodeMedia(sources: SandboxOutboundMediaSource[]) {
-    const media: Array<ReturnType<SandboxControlService['storeMedia']>> = []
+    const media: Array<Awaited<ReturnType<SandboxControlService['storeMedia']>>> = []
     for (const source of sources) {
       const match = /^sandbox-media:\/\/([a-f0-9]{32})$/.exec(source.source.trim())
       if (match) {
@@ -1592,7 +1592,7 @@ export class SandboxBot extends Bot<any, SandboxBot.Config> {
         continue
       }
       const input = await this.resolveOutboundMedia(source)
-      media.push(...this.control.storeMediaBatch([input]))
+      media.push(...await this.control.storeMediaBatch([input]))
     }
     return media
   }

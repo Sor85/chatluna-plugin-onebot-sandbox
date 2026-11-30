@@ -87,7 +87,7 @@ describe('Satori 图片输出边界', () => {
       ? await control.sendMessage(input)
       : kind === 'upload'
         ? await control.sendMediaMessage({ ...input, media: [attachment] })
-        : await control.sendStoredMediaMessage({ ...input, media: [control.storeMedia(attachment)] })
+        : await control.sendStoredMediaMessage({ ...input, media: [await control.storeMedia(attachment)] })
 
     expect(control.getSnapshot().messages.map(({ id }) => id)).toEqual([result.messageId])
     expect(existsSync(join(directory, media.id))).toBe(false)

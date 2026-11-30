@@ -1030,11 +1030,11 @@ function setBotPreset(runtime: SandboxMcpToolRuntime, args: Record<string, unkno
 
 // —— 执行体：媒体与消息发送 ——
 
-function uploadMedia(runtime: SandboxMcpToolRuntime, args: Record<string, unknown>) {
+async function uploadMedia(runtime: SandboxMcpToolRuntime, args: Record<string, unknown>) {
   const dataBase64 = requireString(args.dataBase64, 'dataBase64')
   const digest = createHash('sha256').update(Buffer.from(dataBase64, 'base64')).digest('hex')
   if (args.sha256 !== undefined && args.sha256 !== digest) throw new SandboxMcpError('digest_mismatch', '媒体摘要不匹配')
-  const media = runtime.control.storeMedia({
+  const media = await runtime.control.storeMedia({
     fileName: requireString(args.fileName, 'fileName'),
     mimeType: requireString(args.mimeType, 'mimeType'),
     dataBase64,

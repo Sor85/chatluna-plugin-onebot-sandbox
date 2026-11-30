@@ -83,8 +83,10 @@ describe('沙盒用户权限数据', () => {
 
 describe('真实 ChatLuna 工具权限门禁', () => {
   it('模型工具事件读取已分配等级，不需要 Koishi user 行', async () => {
-    const { app, control } = await createControl()
-    const request = { name: 'exec', tool: 'permission-test', speakers: [{ user: '10001', addressed: true as const }], location: { platform: 'onebot', selfId: '20001', channel: '30001', guild: '30001' } }
+    const { app, control, permissions } = await createControl()
+    // 不用内置的 `exec`：它的默认档位随宿主版本调整，宿主默认等级落进 ask 档时会一直等待审批。
+    permissions.define('sandbox-test:tool', { allow: 4 })
+    const request = { name: 'sandbox-test:tool', tool: 'permission-test', actor: subject, location: { platform: 'onebot', selfId: '20001', channel: '30001', guild: '30001' } }
     expect(await app.serial('chatluna/tool-authorize', request)).toMatchObject({ ok: false })
     control.updateUser({ id: '10001', name: '权限用户', authority: 4 })
     expect(await app.serial('chatluna/tool-authorize', request)).toMatchObject({ ok: true, actor: { user: '10001' } })

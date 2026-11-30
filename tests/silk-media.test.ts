@@ -17,7 +17,7 @@ async function fixture(mimeType = 'audio/silk') {
   for (let index = 0; index < 2400; index++) pcm.writeInt16LE(Math.round(1200 * Math.sin(index * Math.PI / 24)), index * 2)
   const { data } = await encode(pcm, 24000)
   const input = { fileName: 'voice.silk', mimeType, dataBase64: Buffer.from(data).toString('base64') }
-  const media = storage.save(input)
+  const media = await storage.save(input)
   return { storage, media, input }
 }
 
@@ -27,7 +27,7 @@ describe('SILK 媒体与浏览器预览', () => {
     expect(media.type).toBe('audio')
     expect(media.mimeType).toBe('audio/silk')
     expect(storage.read(media).dataBase64).toBe(input.dataBase64)
-    expect(storage.save({ ...input, mimeType: 'audio/silk' }).id).toBe(media.id)
+    expect((await storage.save({ ...input, mimeType: 'audio/silk' })).id).toBe(media.id)
   })
 
   it('只在响应中增加 16 kHz 单声道 WAV，不修改原始媒体', async () => {
@@ -51,7 +51,9 @@ describe('SILK 媒体与浏览器预览', () => {
   it('普通音频和非音频不产生派生预览', async () => {
     const { storage } = await fixture()
     for (const mimeType of ['audio/mpeg', 'audio/wav', 'image/png']) {
-      const media = storage.save({ fileName: 'original', mimeType, dataBase64: Buffer.from(mimeType).toString('base64') })
+      const media = await storage.save({ fileName: 'original', mimeType, dataBase64: Buffer.from(mimeType).toString('base64') })
+      // 不是 SILK 的音频保留声明的类型，不能因异步识别被误标成 audio/silk。
+      expect(media.mimeType).toBe(mimeType)
       const content = storage.read(media)
       expect(await withAudioPreview(content)).toBe(content)
     }
@@ -59,7 +61,7 @@ describe('SILK 媒体与浏览器预览', () => {
 
   it('损坏的 SILK 明确报错，不返回伪 WAV', async () => {
     const { storage } = await fixture()
-    const media = storage.save({ fileName: 'broken.silk', mimeType: 'audio/silk', dataBase64: Buffer.from('broken').toString('base64') })
+    const media = await storage.save({ fileName: 'broken.silk', mimeType: 'audio/silk', dataBase64: Buffer.from('broken').toString('base64') })
     await expect(withAudioPreview(storage.read(media))).rejects.toThrow('SILK 语音内容无效')
   })
 })

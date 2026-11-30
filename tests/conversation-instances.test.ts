@@ -1110,7 +1110,7 @@ describe('实例重命名与删除', () => {
     const control = created
 
     const { conversationId } = control.createConversationInstance({ operatorId: '10001', rootConversationId: 'private:10001:20001' })
-    const media = control.storeMedia({
+    const media = await control.storeMedia({
       fileName: 'branch.png',
       mimeType: 'image/png',
       dataBase64: Buffer.from('branch-only-payload').toString('base64'),

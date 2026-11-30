@@ -5,7 +5,7 @@ import { SandboxDomainError, type SandboxMediaContent } from './types'
 export async function withAudioPreview(content: SandboxMediaContent): Promise<SandboxMediaContent> {
   if (content.type !== 'audio') return content
   const buffer = Buffer.from(content.dataBase64, 'base64')
-  if (!isVoiceIn('silk', buffer, content.mimeType)) {
+  if (!(await isVoiceIn('silk', buffer, content.mimeType))) {
     if (content.mimeType === 'audio/silk' || content.mimeType === 'audio/x-silk') {
       throw new SandboxDomainError('SILK 语音内容无效')
     }

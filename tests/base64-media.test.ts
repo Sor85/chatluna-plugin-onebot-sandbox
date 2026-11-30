@@ -29,33 +29,33 @@ describe('大附件 Base64 校验', () => {
   it.each([attachmentSize, DEFAULT_MEDIA_MAX_SIZE - 2, DEFAULT_MEDIA_MAX_SIZE - 1, DEFAULT_MEDIA_MAX_SIZE])('%i 字节媒体可以保存和读回，覆盖三种尾部填充', async (size) => {
     const storage = new SandboxMediaStorage(await directory())
     const content = Buffer.alloc(size, 0x41)
-    const media = storage.save({ fileName: 'fixture.zip', mimeType: 'application/zip', dataBase64: content.toString('base64') })
+    const media = await storage.save({ fileName: 'fixture.zip', mimeType: 'application/zip', dataBase64: content.toString('base64') })
     expect(media.size).toBe(size)
     expect(Buffer.from(storage.read(media).dataBase64, 'base64').equals(content)).toBe(true)
   })
 
   it('仍然拒绝超过 10 MiB 的媒体', async () => {
     const storage = new SandboxMediaStorage(await directory())
-    expect(() => storage.save({ fileName: 'fixture.zip', mimeType: 'application/zip', dataBase64: Buffer.alloc(DEFAULT_MEDIA_MAX_SIZE + 1).toString('base64') }))
-      .toThrow('媒体大小不能超过 10 MiB')
+    await expect(storage.save({ fileName: 'fixture.zip', mimeType: 'application/zip', dataBase64: Buffer.alloc(DEFAULT_MEDIA_MAX_SIZE + 1).toString('base64') }))
+      .rejects.toThrow('媒体大小不能超过 10 MiB')
   })
 
   it.each(['', 'A', 'AAA', 'AAAAA', 'A===', '====', 'AA=A', '=AAA', 'AA-_', 'AA A', 'AA\nA', 'AA A', 'AA!A', 'AA中A'])('拒绝非法内容 %j', async (dataBase64) => {
     const storage = new SandboxMediaStorage(await directory())
-    expect(() => storage.save({ fileName: 'fixture.txt', mimeType: 'text/plain', dataBase64 }))
-      .toThrow('媒体内容不是有效的 Base64')
+    await expect(storage.save({ fileName: 'fixture.txt', mimeType: 'text/plain', dataBase64 }))
+      .rejects.toThrow('媒体内容不是有效的 Base64')
   })
 
   it.each(['AA==', 'AAA=', 'AAAA', '/+8=', ' /+8=\n'])('接受合法内容 %j', async (dataBase64) => {
     const storage = new SandboxMediaStorage(await directory())
-    expect(storage.save({ fileName: 'fixture.txt', mimeType: 'text/plain', dataBase64 }).size).toBeGreaterThan(0)
+    expect((await storage.save({ fileName: 'fixture.txt', mimeType: 'text/plain', dataBase64 })).size).toBeGreaterThan(0)
   })
 
   it('大字符串末尾的非法字符不会引发栈溢出', async () => {
     const storage = new SandboxMediaStorage(await directory())
     const body = Buffer.alloc(attachmentSize).toString('base64')
-    expect(() => storage.save({ fileName: 'fixture.zip', mimeType: 'application/zip', dataBase64: `${body.slice(0, -1)}!` }))
-      .toThrow('媒体内容不是有效的 Base64')
+    await expect(storage.save({ fileName: 'fixture.zip', mimeType: 'application/zip', dataBase64: `${body.slice(0, -1)}!` }))
+      .rejects.toThrow('媒体内容不是有效的 Base64')
   })
 })
 

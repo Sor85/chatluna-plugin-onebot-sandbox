@@ -153,7 +153,7 @@ describe('模拟 QQ 环境消息闭环', () => {
     const image = { fileName: '图.png', mimeType: 'image/png', dataBase64: Buffer.from('a').toString('base64') }
     const content = '<at id="20001"/> 看图'
     await control.sendMediaMessage({ operatorId: '10001', conversationId: 'group:30001', content, media: [image] })
-    await control.sendStoredMediaMessage({ operatorId: '10001', conversationId: 'group:30001', content, media: control.storeMediaBatch([image]) })
+    await control.sendStoredMediaMessage({ operatorId: '10001', conversationId: 'group:30001', content, media: await control.storeMediaBatch([image]) })
 
     expect(sessions).toHaveLength(2)
     // 媒体在前，Koishi 的 stripped.atSelf 只认开头的 @，与真实 QQ 一样是 false；判定器按元素找 @。

@@ -53,6 +53,8 @@ const MEDIA_TYPES = new Map<string, SandboxMediaType>([
   ['text/plain', 'file'],
 ])
 
+type MediaInput = { fileName: string; mimeType: string; dataBase64: string }
+
 export class SandboxMediaStorage {
   // 已落盘但尚未进入场景的媒体。MCP 的 upload_media → send_message 是两步契约，
   // 两步之间的任何一次场景变更都会触发 reclaimUnreferenced；没有这个集合时刚上传的
@@ -94,7 +96,21 @@ export class SandboxMediaStorage {
     return this.pinned.has(id)
   }
 
-  save(input: { fileName: string; mimeType: string; dataBase64: string }): SandboxMedia {
+  async save(input: MediaInput): Promise<SandboxMedia> {
+    const { media, content } = this.prepare(input)
+    // 实际是 SILK 的音频统一规范为 audio/silk，不论声明的是哪种音频类型。
+    if (media.type === 'audio' && await isVoiceIn('silk', content, media.mimeType)) media.mimeType = 'audio/silk'
+    return this.persist(media, content)
+  }
+
+  /** 头像只收图片，不经异步的 SILK 识别，场景替换与恢复因此能同步补齐头像。 */
+  saveImage(input: MediaInput): SandboxMedia {
+    const { media, content } = this.prepare(input)
+    if (media.type !== 'image') throw new SandboxDomainError(`媒体必须是图片：${media.mimeType}`)
+    return this.persist(media, content)
+  }
+
+  private prepare(input: MediaInput): { media: SandboxMedia; content: Buffer } {
     const mimeType = input.mimeType.trim().toLowerCase()
     const type = MEDIA_TYPES.get(mimeType)
     if (!type) throw new SandboxDomainError(`不支持的媒体类型：${input.mimeType || '未知'}`)
@@ -117,10 +133,15 @@ export class SandboxMediaStorage {
       id,
       type,
       name,
-      mimeType: type === 'audio' && isVoiceIn('silk', content, mimeType) ? 'audio/silk' : mimeType,
+      mimeType,
       size: content.length,
       reference: `sandbox-media://${id}`,
     }
+    return { media, content }
+  }
+
+  private persist(media: SandboxMedia, content: Buffer): SandboxMedia {
+    const { id } = media
     if (this.exists(id)) {
       // 去重命中时只返回元数据，避免把正文 base64 泄漏进场景快照。
       const { dataBase64: _ignored, ...existing } = this.readById(id)

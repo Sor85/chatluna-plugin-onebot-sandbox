@@ -91,7 +91,7 @@ describe('撤回消息生命周期与呈现', () => {
       conversationId: 'group:30103',
       content: '被引用',
     })
-    const media = control.storeMedia({
+    const media = await control.storeMedia({
       fileName: 'photo.png',
       mimeType: 'image/png',
       dataBase64: Buffer.from('recalled-image').toString('base64'),

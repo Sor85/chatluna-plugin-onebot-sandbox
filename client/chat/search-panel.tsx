@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { CalendarIcon, SearchIcon, XIcon } from 'lucide-react'
-import { Button, Calendar, cn, InputGroup, InputGroupAddon, InputGroupInput, Popover, PopoverContent, PopoverTrigger } from '@chatluna/ui-kit'
+import { Button, cn, InputGroup, InputGroupAddon, InputGroupInput, Popover, PopoverContent, PopoverTrigger } from '@chatluna/ui-kit'
+import { Calendar } from '@chatluna/ui-kit/components/calendar'
 import type { SandboxMessageSearchHit } from '../../src/types'
 import { useT } from '../i18n'
 import { SandboxAvatar } from '../shared/avatar'
