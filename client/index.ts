@@ -10,7 +10,7 @@ export default function apply(ctx: Context) {
     path: '/onebot-sandbox/:view?',
     page: async () => (await import('./app')).SandboxApp,
     title: () => t('onebot-sandbox.nav'),
-    icon: 'flask-conical',
+    icon: 'flask',
     order: 60,
     group: 'chat',
     groupOrder: 20,
