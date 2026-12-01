@@ -1,0 +1,12 @@
+/* 侧栏标题只接受字符串，「OneBot」角标挂在宿主侧栏条目的标题后面；收起侧栏时标题不渲染，角标随之消失 */
+[data-slot='sidebar-item'][href*='/onebot-sandbox'] > span::after {
+  content: 'OneBot';
+  display: inline-block;
+  margin-left: 2px;
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 9px;
+  letter-spacing: 0.02em;
+  vertical-align: top;
+  opacity: 0.7;
+}

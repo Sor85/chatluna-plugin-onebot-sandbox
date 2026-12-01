@@ -1,6 +1,7 @@
 import type { Context } from 'cordis'
 import zh from './locales/zh.yml'
 import en from './locales/en.yml'
+import './nav-badge.css'
 
 export default function apply(ctx: Context) {
   ctx.locale.register('onebot-sandbox', { zh, en })
@@ -8,7 +9,7 @@ export default function apply(ctx: Context) {
   ctx.slots.route({
     path: '/onebot-sandbox/:view?',
     page: async () => (await import('./app')).SandboxApp,
-    title: () => t('onebot-sandbox.title'),
+    title: () => t('onebot-sandbox.nav'),
     icon: 'flask-conical',
     order: 60,
     group: 'chat',
