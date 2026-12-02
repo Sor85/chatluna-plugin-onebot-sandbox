@@ -224,7 +224,8 @@ export const Settings = Schema.intersect([
 ]) as unknown as Schema<Config>
 
 /**
- * 交给 v2 插件页的 schema：字段与`Settings`相同但全部标 hidden，插件页只剩一行指向沙盒设置页的标题。
+ * 交给 v2 插件页的 schema：字段与`Settings`相同但全部标 hidden。宿主对没有可见字段的对象整块不渲染，
+ * 指向沙盒设置页的提示由客户端经`plugin.config`槽位挂上（`client/plugin-config-notice.tsx`）。
  * 配置仍存在 chatluna.yml 的同一条插件条目里，loader 照常按它补默认值、传给`apply`。
  */
 export const Config = Schema.object(
@@ -232,7 +233,7 @@ export const Config = Schema.object(
     Object.entries({ ...appearanceFields, ...storageModeFields, ...sceneMessageFields, ...mediaFields, ...endpointFields, ...botToolFields, ...permissionEditingFields, ...presetEditingFields })
       .map(([key, field]) => [key, (field as Schema).hidden()]),
   ),
-).description('设置在 OneBot 沙盒工作台的「设置」页编辑') as unknown as Schema<Config>
+) as unknown as Schema<Config>
 
 declare global {
   namespace Schemastery {
