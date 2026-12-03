@@ -23,6 +23,7 @@ import {
   Badge,
   Button,
   cn,
+  copyText,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -343,12 +344,8 @@ export function JsonBlock({ value }: { value: unknown }) {
     return () => clearTimeout(timer)
   }, [copied])
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-    } catch {
-      toast.error(t('sandbox.records.copyFailed'))
-    }
+    if (await copyText(text)) setCopied(true)
+    else toast.error(t('sandbox.records.copyFailed'))
   }
   return (
     <div className="sandbox-record-code">

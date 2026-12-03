@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { CheckIcon, CopyIcon, XIcon } from 'lucide-react'
 import {
   Button,
+  copyText,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -293,12 +294,8 @@ function CopyIdButton({ value }: { value: string }) {
     return () => clearTimeout(timer)
   }, [copied])
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value)
-      setCopied(true)
-    } catch {
-      toast.error(t('sandbox.records.copyFailed'))
-    }
+    if (await copyText(value)) setCopied(true)
+    else toast.error(t('sandbox.records.copyFailed'))
   }
   return (
     <Button variant="ghost" size="icon-xs" aria-label={t(copied ? 'sandbox.profile.copied' : 'sandbox.profile.copyId')} onClick={() => void copy()}>

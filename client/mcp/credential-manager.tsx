@@ -12,6 +12,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  copyText,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -111,12 +112,8 @@ export function TestCredentialManager() {
   }
 
   const copy = async (token: string) => {
-    try {
-      await navigator.clipboard.writeText(token)
-      toast.success(t('sandbox.credential.copied'))
-    } catch {
-      toast.error(t('sandbox.credential.copyFailed'))
-    }
+    if (await copyText(token)) toast.success(t('sandbox.credential.copied'))
+    else toast.error(t('sandbox.credential.copyFailed'))
   }
 
   // 退场动画期间沿用最后一份内容，标题、Token 区与输入框不在淡出时变成空态。
