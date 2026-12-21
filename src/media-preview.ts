@@ -1,4 +1,4 @@
-import { isVoiceIn, voiceForModel } from '@chatluna/transform'
+import { isVoiceIn, voiceForModel } from '@chatluna/transform-voice'
 import { SandboxDomainError, type SandboxMediaContent } from './types'
 
 /** SILK 原件仍用于协议与导出，浏览器只消费单独的 WAV 预览。 */

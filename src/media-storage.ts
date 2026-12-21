@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { isVoiceIn } from '@chatluna/transform'
+import { isVoiceIn } from '@chatluna/transform-voice'
 import { basename, resolve } from 'node:path'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import type { SandboxMedia, SandboxMediaContent, SandboxMediaType } from './types'
