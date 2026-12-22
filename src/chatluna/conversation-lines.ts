@@ -92,13 +92,33 @@ function lineKeyOf(line: ChatConversationLine): string {
   return `${line.scopeId ?? ''}\u0000${line.instanceId ?? ''}`
 }
 
+/** 测试空间的会话 ID 里标明归属的那一段。 */
+export function chatScopeTag(scopeId: string): string {
+  return `:${LINE_TAG}space-${scopeId}`
+}
+
+export function isChatSessionOfScope(sessionId: string, scopeId: string): boolean {
+  return `${sessionId}:`.includes(`${chatScopeTag(scopeId)}:`)
+}
+
 const MAIN_ROOT_LINE = lineKeyOf({})
+
+function slotOf(lineKey: string, conversationKey: string): string {
+  return `${lineKey}\u0000${conversationKey}`
+}
+
+/** 沙盒按固定 ID 建立的会话；v2 重置出的会话与主场景的默认会话都不带这个后缀。 */
+function isTagged(conversationKey: string, sessionId: string): boolean {
+  return sessionId.startsWith(`${defaultChatSessionId(conversationKey)}:${LINE_TAG}`)
+}
 
 export class SandboxChatConversationLines {
   /** v2 会话键 → 当前占着它的对话线。 */
   private owners = new Map<string, string>()
   /** （对话线，v2 会话键）→ 这条对话线上次停留的会话；v2 自己重置过时与固定 ID 不同。 */
   private sessions = new Map<string, string>()
+  /** 测试空间 ID → 它的对话线上由 v2 重置出的会话；这些会话 ID 不带沙盒后缀，删除空间时只能靠这份记录认出来。 */
+  private resetSessions = new Map<string, Set<string>>()
   /** 同一个会话键上的切换串行执行，连发的消息不会交错读写头会话。 */
   private pending = new Map<string, Promise<unknown>>()
 
@@ -109,8 +129,48 @@ export class SandboxChatConversationLines {
     const chat = this.resolveChat()
     const conversationKey = chat?.conversationKeyOf(input.session)
     if (!chat || !conversationKey) return false
+    return this.exclusive(conversationKey, () => this.follow(chat, conversationKey, input))
+  }
+
+  /** 测试空间的对话线上由 v2 重置出的会话，包括此刻占着会话键、还没有新消息的那一份。只覆盖本次运行。 */
+  async resetSessionsOf(scopeId: string): Promise<string[]> {
+    const chat = this.resolveChat()
+    for (const [conversationKey, owner] of this.owners) {
+      if (!chat || !owner.startsWith(`${scopeId}\u0000`)) continue
+      this.noteSession(conversationKey, owner, await chat.head(conversationKey))
+    }
+    return [...this.resetSessions.get(scopeId) ?? []]
+  }
+
+  /** 本次运行里主场景根会话是否用过这个会话键。 */
+  hasMainSession(conversationKey: string): boolean {
+    return this.sessions.has(slotOf(MAIN_ROOT_LINE, conversationKey))
+  }
+
+  /** 会话键的头会话仍是 `sessionIds` 之一时切回主场景根会话。返回是否切换过。 */
+  async handBackHead(conversationKey: string, sessionIds: ReadonlySet<string>): Promise<boolean> {
+    const chat = this.resolveChat()
+    if (!chat) return false
+    return this.exclusive(conversationKey, async () => {
+      const head = await chat.head(conversationKey)
+      if (!head || !sessionIds.has(head)) return false
+      await chat.switch(conversationKey, this.sessions.get(slotOf(MAIN_ROOT_LINE, conversationKey)) ?? defaultChatSessionId(conversationKey))
+      this.owners.set(conversationKey, MAIN_ROOT_LINE)
+      return true
+    })
+  }
+
+  /** 测试空间已删除且它的会话都已收拾完，丢掉相关记录。 */
+  forgetScope(scopeId: string): void {
+    const prefix = `${scopeId}\u0000`
+    for (const [conversationKey, owner] of this.owners) if (owner.startsWith(prefix)) this.owners.delete(conversationKey)
+    for (const slot of this.sessions.keys()) if (slot.startsWith(prefix)) this.sessions.delete(slot)
+    this.resetSessions.delete(scopeId)
+  }
+
+  private async exclusive<T>(conversationKey: string, task: () => Promise<T>): Promise<T> {
     const previous = this.pending.get(conversationKey) ?? Promise.resolve()
-    const run = previous.catch(() => undefined).then(() => this.follow(chat, conversationKey, input))
+    const run = previous.catch(() => undefined).then(task)
     this.pending.set(conversationKey, run)
     try {
       return await run
@@ -119,23 +179,35 @@ export class SandboxChatConversationLines {
     }
   }
 
+  /** 记下对话线此刻停留的会话；测试空间的线上不带沙盒后缀的会话另记一份，切走或再次重置后仍认得出来。 */
+  private noteSession(conversationKey: string, lineKey: string, head: string | undefined): void {
+    if (!head) return
+    this.sessions.set(slotOf(lineKey, conversationKey), head)
+    const [scopeId] = lineKey.split('\u0000')
+    if (!scopeId || isTagged(conversationKey, head)) return
+    // 主场景的会话绝不能算到空间名下：删除空间会把记在这里的会话一起删掉。
+    if (head === defaultChatSessionId(conversationKey) || head === this.sessions.get(slotOf(MAIN_ROOT_LINE, conversationKey))) return
+    const known = this.resetSessions.get(scopeId) ?? new Set()
+    this.resetSessions.set(scopeId, known.add(head))
+  }
+
   private async follow(chat: ChatConversationHeads, conversationKey: string, line: ChatConversationLine): Promise<boolean> {
     const lineKey = lineKeyOf(line)
-    const slot = (key: string) => `${key}\u0000${conversationKey}`
     const head = await chat.head(conversationKey)
     const owner = this.owners.get(conversationKey)
     if (owner === lineKey) {
-      if (head) this.sessions.set(slot(lineKey), head)
+      this.noteSession(conversationKey, lineKey, head)
       return false
     }
     // 记下切走的那条线停在哪份会话上。不知道归属的头会话只可能是主场景根会话的：
     // 带后缀的会话 ID 由它自己的对话线按固定 ID 找回，不必记。
-    if (head && owner !== undefined) this.sessions.set(slot(owner), head)
-    else if (head && !head.startsWith(`${defaultChatSessionId(conversationKey)}:${LINE_TAG}`)) this.sessions.set(slot(MAIN_ROOT_LINE), head)
+    if (owner !== undefined) this.noteSession(conversationKey, owner, head)
+    else if (head && !isTagged(conversationKey, head)) this.noteSession(conversationKey, MAIN_ROOT_LINE, head)
+    const target = this.sessions.get(slotOf(lineKey, conversationKey)) ?? chatSessionIdOf(conversationKey, line)
+    const switching = head !== target && !(head === undefined && target === defaultChatSessionId(conversationKey))
+    if (switching) await chat.switch(conversationKey, target)
+    // 切换成功才换归属：失败时头会话还是原来那条线的，先换归属会把别人的会话记到这条线名下。
     this.owners.set(conversationKey, lineKey)
-    const target = this.sessions.get(slot(lineKey)) ?? chatSessionIdOf(conversationKey, line)
-    if (head === target || (head === undefined && target === defaultChatSessionId(conversationKey))) return false
-    await chat.switch(conversationKey, target)
-    return true
+    return switching
   }
 }

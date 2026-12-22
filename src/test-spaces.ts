@@ -6,6 +6,8 @@ import { rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Context } from 'cordis'
 import { createEmptyScene, SandboxControlService, type SandboxRuntimeBotRegistry } from './control-service'
+import { findChatConversationHeads } from './chatluna/conversation-lines'
+import { cleanupSpaceTraces, type SandboxSpaceTraceCleanup } from './chatluna/space-traces'
 import type { SandboxOneBotDebugPersistence } from './onebot-debug'
 import type { SandboxTestSpacePersistence, SandboxTestSpacePersistenceRecord } from './persistence'
 import { trimConversationMessages } from './conversation-resolution'
@@ -48,6 +50,8 @@ export interface SandboxTestSpaceRetention {
   sceneMessageLimit?: number
   sceneMessageMaxBytes?: number
   mediaMaxSize?: number
+  /** 删除空间后怎样处理它在 ChatLuna 里的轨迹；默认归档。 */
+  traceCleanup?: SandboxSpaceTraceCleanup
 }
 
 interface SandboxTestSpaceRecord extends Omit<SandboxTestSpaceSummary, 'snapshot'> {
@@ -60,6 +64,8 @@ export class SandboxTestSpaceService {
   private occupationListeners = new Set<() => void>()
   private occupied = false
   private persistenceQueue = Promise.resolve()
+  /** 各空间可能共用 ChatLuna 会话键，轨迹逐个空间收拾，「清空全部」时不会互相看到处理到一半的状态。 */
+  private traceCleanupQueue = Promise.resolve()
 
   constructor(
     private ctx: Context,
@@ -235,6 +241,8 @@ export class SandboxTestSpaceService {
         // 空间目录由本服务分配（spaces/<id>/），删除空间后必须整棵回收，
         // 否则每个被删空间都会留下一份完整的媒体正文占用磁盘。
         this.destroySpaceDirectory(spaceId)
+        // 机器人停下之后再收拾轨迹，否则进行中的投递会在归档后又建出会话。
+        this.queueTraceCleanup(spaceId)
       })
     })
     const persistence = this.persistence
@@ -347,6 +355,21 @@ export class SandboxTestSpaceService {
       scene: record.control.getSnapshot(),
     }
     this.queuePersistenceTask(() => persistence.save(stored))
+  }
+
+  private queueTraceCleanup(spaceId: string): void {
+    const logger = this.ctx.logger('onebot-sandbox')
+    this.traceCleanupQueue = this.traceCleanupQueue.then(async () => {
+      await cleanupSpaceTraces({
+        host: this.ctx,
+        lines: this.runtimeBots.chatConversationLines(() => findChatConversationHeads(this.ctx)),
+        scopeId: spaceId,
+        mode: this.retention.traceCleanup ?? 'archive',
+        onError: (sessionId, error) => logger.warn('%s\n%s', `测试空间的 ChatLuna 轨迹处理失败：${sessionId}`, errorDetail(error)),
+      })
+    }).catch((error) => {
+      logger.warn('%s\n%s', `测试空间的 ChatLuna 轨迹处理失败：${spaceId}`, errorDetail(error))
+    })
   }
 
   private queuePersistenceTask(task: () => Promise<void>): void {

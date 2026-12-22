@@ -2024,7 +2024,7 @@ const TOOL_ENTRIES: SandboxMcpToolEntry[] = [
   {
     name: 'delete_test_space',
     scope: 'manage',
-    description: '删除 AI 测试空间；除非用户明确要求，否则测试完成后应默认保留',
+    description: '删除 AI 测试空间，它在 ChatLuna 里的轨迹按插件设置归档或永久删除；除非用户明确要求，否则测试完成后应默认保留',
     inputSchema: { type: 'object', properties: { spaceId: SPACE_REQUIRED, idempotencyKey: IDEMPOTENCY_KEY }, required: ['spaceId', 'idempotencyKey'] },
     quota: 'mutation', spaceResolution: 'none', idempotent: true, requiresConfirmation: false,
     run: deleteTestSpace,

@@ -32,6 +32,7 @@ import { describeHttpApiCapabilities, toHttpApiBaseUrl, type SandboxHttpApiCapab
 import { SandboxMcpService, type SandboxMcpQuotaConfig } from './mcp/service'
 import type { SandboxMcpEndpointDescription } from './mcp/types'
 import { SandboxTestSpaceService } from './test-spaces'
+import type { SandboxSpaceTraceCleanup } from './chatluna/space-traces'
 import { registerSandboxBotTools, type SandboxBotToolsConfig } from './chatluna/tools'
 import { EDITABLE_PRESETS_SCHEMA, registerEditablePresetChoices, SandboxChatLunaPresets } from './chatluna/presets'
 import { resolve } from 'node:path'
@@ -81,6 +82,7 @@ export interface Config extends SandboxAppearance {
   sceneMessageLimit: number
   sceneMessageMaxBytes: number
   mediaMaxSizeMiB: number
+  deletedSpaceTraces: SandboxSpaceTraceCleanup
   testEndpoint: SandboxTestEndpointConfig
   botTools: SandboxBotToolsConfig
   presetEditing: { editablePresets: string[] }
@@ -134,6 +136,14 @@ const sceneMessageFields = {
 const mediaFields = {
   mediaMaxSizeMiB: Schema.number().min(1).max(1024).step(1).default(DEFAULT_MEDIA_MAX_SIZE / MEBIBYTE).extra('label', '单文件大小上限（MiB）')
     .description('图片、音频、视频、附件与头像共用的上传及下载上限'),
+}
+
+const testSpaceFields = {
+  deletedSpaceTraces: Schema.union([
+    Schema.const('archive').description('归档'),
+    Schema.const('delete').description('永久删除'),
+  ]).default('archive').role('radio').extra('label', '删除空间后的轨迹')
+    .description('删除测试空间时，对空间内机器人在 ChatLuna 轨迹页留下的会话的处理方式。归档后移入轨迹页的已归档列表，可以恢复；永久删除后不可恢复'),
 }
 
 const endpointListenFields = {
@@ -217,6 +227,7 @@ export const Settings = Schema.intersect([
     Schema.object(storageModeFields),
     Schema.object(sceneMessageFields).extra('i18n', 'group.sceneMessages').description('场景消息'),
     Schema.object(mediaFields).extra('i18n', 'group.media').description('媒体文件'),
+    Schema.object(testSpaceFields).extra('i18n', 'group.testSpaces').description('测试空间'),
   ]).extra('i18n', 'group.storage').extra('label', '数据存储')
     .description('模拟环境的保存位置，以及消息的保留上限。上限按主环境与每个 AI 测试空间分别计算'),
   Schema.object({ ...endpointFields, ...botToolFields, ...permissionEditingFields, ...presetEditingFields }).extra('i18n', 'group.endpoint').extra('label', '测试端点')
@@ -230,7 +241,7 @@ export const Settings = Schema.intersect([
  */
 export const Config = Schema.object(
   Object.fromEntries(
-    Object.entries({ ...appearanceFields, ...storageModeFields, ...sceneMessageFields, ...mediaFields, ...endpointFields, ...botToolFields, ...permissionEditingFields, ...presetEditingFields })
+    Object.entries({ ...appearanceFields, ...storageModeFields, ...sceneMessageFields, ...mediaFields, ...testSpaceFields, ...endpointFields, ...botToolFields, ...permissionEditingFields, ...presetEditingFields })
       .map(([key, field]) => [key, (field as Schema).hidden()]),
   ),
 ) as unknown as Schema<Config>
@@ -294,6 +305,7 @@ export function apply(ctx: Context, config: Config) {
       sceneMessageLimit: config.sceneMessageLimit,
       sceneMessageMaxBytes: config.sceneMessageMaxBytes,
       mediaMaxSize,
+      traceCleanup: config.deletedSpaceTraces,
     },
   )
   ctx.provide('onebot_sandbox', control)
