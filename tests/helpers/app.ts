@@ -1,7 +1,12 @@
-import { Context, type Exporter, Logger } from 'cordis'
+import { Context } from 'cordis'
+import { installNamespace } from 'chatluna/namespace'
+import Fs from '@cordisjs/fs'
+import NodeFs from '@cordisjs/fs-node'
+import LoggerService, { type Exporter, Logger } from '@cordisjs/logger'
 import { pathToFileURL } from 'node:url'
-import TimerPlugin from '@cordisjs/plugin-timer'
+import TimerPlugin from '@cordisjs/timer'
 import Koishi from 'koishi'
+import { baseDirOf } from '@chatluna/utils'
 
 type PluginArgs = Parameters<Context['plugin']>
 
@@ -18,6 +23,8 @@ export class App extends Context {
 
   constructor() {
     super()
+    installNamespace(this)
+    new LoggerService(this)
     const base: Context['plugin'] = this.plugin.bind(this)
     const wrap = (...args: PluginArgs) => {
       const [plugin, ...rest] = args
@@ -43,11 +50,12 @@ export class App extends Context {
   }
 
   set baseDir(dir: string) {
-    this.baseUrl = pathToFileURL(dir.endsWith('/') ? dir : `${dir}/`).href
+    new Fs(this, { baseUrl: pathToFileURL(dir.endsWith('/') ? dir : `${dir}/`).href })
+    new NodeFs(this)
   }
 
   get baseDir(): string {
-    return this.baseUrl ? decodeURIComponent(new URL('.', this.baseUrl).pathname) : process.cwd()
+    return baseDirOf(this)
   }
 
   /** Satori 与 Koishi 兼容层在 Cordis 4 里异步激活；直接在根上构造服务前必须先等它们就绪。 */
@@ -80,6 +88,6 @@ export async function createApp() {
 export function captureLogs(app: Context) {
   const printed: string[] = []
   const exporter: Exporter = { colors: 0, export: (message) => printed.push(Logger.format(exporter, message)) }
-  const dispose = app.logger.exporter(exporter)
+  const dispose = app.std.logger.exporter(exporter)
   return { printed, restore: () => void dispose() }
 }

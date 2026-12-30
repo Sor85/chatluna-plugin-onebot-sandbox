@@ -1,3 +1,4 @@
+import { loggerOf } from '@chatluna/utils'
 import { errorDetail } from './error-detail'
 import type { Context } from 'cordis'
 import { Bot, type Fragment, h, Universal } from '@satorijs/core'
@@ -752,7 +753,7 @@ export class SandboxBot extends Bot<any, SandboxBot.Config> {
         return result
       } catch (error) {
         const debugError = createOneBotDebugError(error)
-        this.ctx.logger('onebot-sandbox').error('%s\n%s', `OneBot action 调用失败 [${debugError.traceId}]`, errorDetail(error))
+        loggerOf(this.ctx, 'onebot-sandbox').error('%s\n%s', `OneBot action 调用失败 [${debugError.traceId}]`, errorDetail(error))
         this.control.recordOneBotDebug({
           botId: this.selfId,
           implementation: this.implementation,

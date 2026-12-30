@@ -1,3 +1,4 @@
+import { baseDirOf, loggerOf } from '@chatluna/utils'
 import { errorDetail } from './error-detail'
 import { onDispose, onStart } from './lifecycle'
 import type { Context } from 'cordis'
@@ -5,8 +6,7 @@ import Schema from 'schemastery'
 // 给 Schema 补上 `dynamic` 等 v2 扩展；设置 schema 在模块求值时就用到它。
 import '@chatluna/schema'
 import type {} from '@chatluna/ui-server'
-import type {} from '@cordisjs/plugin-database'
-import { resolveBaseDir } from './base-dir'
+import type {} from '@cordisjs/database'
 import { DEFAULT_MEDIA_MAX_SIZE, MEBIBYTE } from './media-limits'
 import { createWebuiRegistrar } from './webui'
 import { registerConsole } from './console'
@@ -52,7 +52,7 @@ export * from './test-spaces'
 export const name = 'chatluna-onebot-sandbox'
 
 /** database 是可选服务：内存模式不需要它，数据库模式在它就绪时注册表并延迟读取。 */
-export const inject = ['satori', 'chatluna_webui']
+export const inject = ['satori', 'chatluna:webui']
 
 /**
  * 端点通用设置：监听、门禁与配额。
@@ -262,7 +262,7 @@ declare module 'cordis' {
 }
 
 export function apply(ctx: Context, config: Config) {
-  const baseDir = resolveBaseDir(ctx)
+  const baseDir = baseDirOf(ctx)
   const mediaMaxSize = config.mediaMaxSizeMiB * MEBIBYTE
   const getDatabase = () => ctx.get('database')
   let persistence: KoishiDatabaseScenePersistence | undefined
@@ -367,7 +367,7 @@ export function apply(ctx: Context, config: Config) {
       },
     }
   } catch (error) {
-    ctx.logger.error('%s\n%s', 'test endpoint init failed; the workspace stays available', errorDetail(error))
+    loggerOf(ctx).error('%s\n%s', 'test endpoint init failed; the workspace stays available', errorDetail(error))
   }
   if (endpoint) registerSandboxBotTools(ctx, endpoint.mcp, config.botTools)
   const appearance: SandboxAppearance = {
@@ -381,7 +381,7 @@ export function apply(ctx: Context, config: Config) {
   registerEditablePresetChoices(ctx)
   onStart(ctx, async () => {
     await control.waitForSceneReady()
-    await endpoint?.server.start().catch((error) => ctx.logger.error('%s\n%s', 'test endpoint listener failed to start', errorDetail(error)))
+    await endpoint?.server.start().catch((error) => loggerOf(ctx).error('%s\n%s', 'test endpoint listener failed to start', errorDetail(error)))
   })
   onDispose(ctx, () => {
     endpoint?.server.stop()

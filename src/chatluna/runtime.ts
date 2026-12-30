@@ -1,3 +1,5 @@
+import { Context } from 'cordis'
+
 /**
  * 被测 ChatLuna 插件运行时的解析口。
  *
@@ -32,13 +34,8 @@ function readServiceFrom<T>(
 }
 
 function listRegistryContexts(value: unknown): unknown[] {
-  const registry = readRecord(readRecord(value)?.registry)
-  const values = registry?.values
-  if (typeof values !== 'function') return []
-  return [...(values as () => Iterable<unknown>).call(registry)].flatMap((runtime) => {
-    const ctx = readRecord(runtime)?.ctx
-    return ctx ? [ctx] : []
-  })
+  if (!Context.is(value)) return []
+  return [...value[Context.components].values()].flatMap((runtime) => [...runtime.fibers].map((fiber) => fiber.ctx))
 }
 
 /**

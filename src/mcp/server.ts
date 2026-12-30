@@ -1,3 +1,4 @@
+import { loggerOf } from '@chatluna/utils'
 import { errorDetail } from '../error-detail'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
@@ -131,7 +132,7 @@ export class SandboxTestEndpointServer {
     // 非回环缺 TLS 时照常启动，只持续告警：这里没有可用的替代传输，拒绝启动只会让
     // 局域网调试无路可走，而是否接受明文只有部署者知道。
     if (!isLoopback(this.config.host) && (!this.config.tlsCertPath || !this.config.tlsKeyPath)) {
-      this.ctx.logger('onebot-sandbox').warn('测试控制端点正在非回环地址上使用明文 HTTP；Bearer Token 可能被窃取。')
+      loggerOf(this.ctx, 'onebot-sandbox').warn('测试控制端点正在非回环地址上使用明文 HTTP；Bearer Token 可能被窃取。')
     }
     const listener = (request: IncomingMessage, response: ServerResponse) => void this.handleRequest(request, response)
     this.server = this.config.tlsCertPath && this.config.tlsKeyPath
@@ -202,7 +203,7 @@ export class SandboxTestEndpointServer {
       // 旧版会提前返回，那时必须额外等待 finish/close，否则客户端只能收到无正文的 200。
       await transport.handleRequest(request, response)
     } catch (error) {
-      this.ctx.logger('onebot-sandbox').error('%s\n%s', '测试控制端点请求处理失败', errorDetail(error))
+      loggerOf(this.ctx, 'onebot-sandbox').error('%s\n%s', '测试控制端点请求处理失败', errorDetail(error))
       if (!response.headersSent) this.writeJson(response, 500, { jsonrpc: '2.0', error: { code: -32603, message: 'Internal server error' }, id: null })
       // 响应头已经发出时无法再改状态码，但必须收尾：不结束响应等于让请求挂到客户端超时。
       else if (!response.writableEnded) response.end()
@@ -299,7 +300,7 @@ export class SandboxTestEndpointServer {
         // SandboxMcpError 再抛出，因此这里几乎总是走 instanceof 分支。else 分支留着不是冗余——
         // jsonContent 的 JSON.stringify 也在本 try 内，序列化失败会抛非 SandboxMcpError 的异常。
         const normalized = error instanceof SandboxMcpError ? error : new SandboxMcpError('internal_error', '工具结果序列化失败')
-        if (!(error instanceof SandboxMcpError)) this.ctx.logger('onebot-sandbox').error('%s\n%s', `MCP 工具 ${request.params.name} 的结果无法序列化。`, errorDetail(error))
+        if (!(error instanceof SandboxMcpError)) loggerOf(this.ctx, 'onebot-sandbox').error('%s\n%s', `MCP 工具 ${request.params.name} 的结果无法序列化。`, errorDetail(error))
         // traceId 用失败调用写下的测试调用记录 ID，消费者可据此调 get_test_call_record 取回该次失败；
         // revision 同样由 callTool 回填成失败真正发生的那个空间的版本。凭证校验阶段抛出的错误既没有
         // 记录可指，也没有空间可指，只能退回随机标识与主场景版本。

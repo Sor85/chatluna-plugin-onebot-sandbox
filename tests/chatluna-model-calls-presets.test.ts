@@ -40,7 +40,7 @@ async function sessionStore() {
 
 describe('模型调用：读 ChatLuna 会话日志', () => {
   it('列出每一步的位置与摘要，按序号重建请求、给出响应', async () => {
-    const reader = new SandboxChatLunaModelCalls(host({ session_store: await sessionStore() }))
+    const reader = new SandboxChatLunaModelCalls(host({ 'chatluna:session_store': await sessionStore() }))
 
     const calls = await reader.list('s1')
     expect(calls?.map(({ seq, turn, step, text, toolCalls }) => ({ seq, turn, step, text, toolCalls }))).toEqual([
@@ -65,7 +65,7 @@ describe('模型调用：读 ChatLuna 会话日志', () => {
   })
 
   it('会话不存在或不是模型调用时为空；会话存储没有加载时报不可用', async () => {
-    const reader = new SandboxChatLunaModelCalls(host({ session_store: await sessionStore() }))
+    const reader = new SandboxChatLunaModelCalls(host({ 'chatluna:session_store': await sessionStore() }))
     expect(await reader.list('missing')).toBeUndefined()
     expect(await reader.get('s1', 1)).toBeUndefined()
     await expect(new SandboxChatLunaModelCalls(host({})).list('s1')).rejects.toMatchObject({ reason: 'unavailable' })
@@ -138,7 +138,7 @@ function presetRuntime() {
       rules.delete(id)
     },
   }
-  return { editor: new SandboxChatLunaPresets(host({ presets, routing }), ['宁宁']), records, rules, writes }
+  return { editor: new SandboxChatLunaPresets(host({ 'chatluna:presets': presets, 'chatluna:routing': routing }), ['宁宁']), records, rules, writes }
 }
 
 describe('测试预设：写权限按插件设置收窄', () => {

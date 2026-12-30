@@ -76,7 +76,7 @@ export interface SandboxOneBotDebugRecordRow {
   record: SandboxOneBotDebugRecord
 }
 
-declare module '@cordisjs/plugin-database' {
+declare module '@cordisjs/database' {
   interface Tables {
     'onebot_sandbox_scene': SandboxSceneRecord
     'onebot_sandbox_test_space': SandboxTestSpacePersistenceRecord

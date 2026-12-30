@@ -1,4 +1,4 @@
-import { executeQuery } from '@cordisjs/plugin-database'
+import { executeQuery } from '@cordisjs/database'
 
 /**
  * 记录行适配器测试用的 Minato 替身：行存在内存里，但过滤直接交给 Minato 自己的

@@ -59,11 +59,11 @@ describe('读取 ChatLuna v2 运行时', () => {
     const routing = { rules: () => [] }
     const host = (services: Record<string, unknown>) => ({ get: (name: string) => services[name] })
     expect(readSandboxResponderRuntimes(host({ chat }))).toEqual({})
-    expect(readSandboxResponderRuntimes(host({ routing }))).toEqual({})
-    const loaded = readSandboxResponderRuntimes(host({ chat, routing }))
+    expect(readSandboxResponderRuntimes(host({ 'chatluna:routing': routing }))).toEqual({})
+    const loaded = readSandboxResponderRuntimes(host({ chat, 'chatluna:routing': routing }))
     expect(loaded.chat?.resolve({ platform: 'onebot', selfId: '20001', isDirect: true, userId: '10001' })).toEqual(resolved())
     expect(loaded.chat?.readPresetNicknames('宁宁')).toEqual([])
-    const withPresets = readSandboxResponderRuntimes(host({ chat, routing, presets: { get: () => ({ data: { nick: ['宁宁', ''] } }) } }))
+    const withPresets = readSandboxResponderRuntimes(host({ chat, 'chatluna:routing': routing, 'chatluna:presets': { get: () => ({ data: { nick: ['宁宁', ''] } }) } }))
     expect(withPresets.chat?.readPresetNicknames('宁宁')).toEqual(['宁宁'])
     // v1 的 chatluna 服务名在 v2 是 AI 动词服务，与回复无关，不再据它判断已加载。
     expect(readSandboxResponderRuntimes(host({ chatluna: { config: {} } }))).toEqual({})

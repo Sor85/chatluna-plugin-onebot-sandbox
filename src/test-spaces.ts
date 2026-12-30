@@ -1,6 +1,6 @@
+import { baseDirOf, loggerOf } from '@chatluna/utils'
 import { errorDetail } from './error-detail'
 import { onDispose, onStart } from './lifecycle'
-import { resolveBaseDir } from './base-dir'
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -80,7 +80,7 @@ export class SandboxTestSpaceService {
       try {
         records = await this.persistence.loadAll()
       } catch (error) {
-        ctx.logger('onebot-sandbox').error('%s\n%s', 'AI 测试空间恢复失败。', errorDetail(error))
+        loggerOf(ctx, 'onebot-sandbox').error('%s\n%s', 'AI 测试空间恢复失败。', errorDetail(error))
         return
       }
       // 逐条隔离：多个已保存空间可能持有同一个机器人 ID，而运行时注册表只允许一个活动
@@ -89,7 +89,7 @@ export class SandboxTestSpaceService {
         try {
           this.restoreSpace(record)
         } catch (error) {
-          ctx.logger('onebot-sandbox').error('%s\n%s', `AI 测试空间恢复失败：${record.id}`, errorDetail(error))
+          loggerOf(ctx, 'onebot-sandbox').error('%s\n%s', `AI 测试空间恢复失败：${record.id}`, errorDetail(error))
         }
       }
     })
@@ -98,7 +98,7 @@ export class SandboxTestSpaceService {
     // 而不是静默丢弃；真正的"关机零丢失"需要宿主提供可等待的关机钩子。
     onDispose(ctx, () => {
       void this.persistenceQueue.catch((error) => {
-        ctx.logger('onebot-sandbox').error('%s\n%s', 'AI 测试空间关机收尾持久化失败。', errorDetail(error))
+        loggerOf(ctx, 'onebot-sandbox').error('%s\n%s', 'AI 测试空间关机收尾持久化失败。', errorDetail(error))
       })
       // 内存模式的空间不落盘，重启后无法恢复，它们的媒体目录在关机后纯属垃圾；
       // 不清理会让每次插件重载都在 data/chatluna/onebot-sandbox/spaces 下堆积孤儿目录。
@@ -285,14 +285,14 @@ export class SandboxTestSpaceService {
   // 每个空间独占 data/chatluna/onebot-sandbox/spaces/<id>/ 整棵子树；回收时必须删到这一层，
   // 只删内部的 media 会留下一串空的 <id>/ 目录持续堆积。
   private spaceDirectory(id: string): string {
-    return resolve(resolveBaseDir(this.ctx), 'data/chatluna/onebot-sandbox/spaces', id)
+    return resolve(baseDirOf(this.ctx), 'data/chatluna/onebot-sandbox/spaces', id)
   }
 
   private destroySpaceDirectory(id: string): void {
     try {
       rmSync(this.spaceDirectory(id), { recursive: true, force: true })
     } catch (error) {
-      this.ctx.logger('onebot-sandbox').warn('%s\n%s', `AI 测试空间目录清理失败：${id}`, errorDetail(error))
+      loggerOf(this.ctx, 'onebot-sandbox').warn('%s\n%s', `AI 测试空间目录清理失败：${id}`, errorDetail(error))
     }
   }
 
@@ -306,7 +306,7 @@ export class SandboxTestSpaceService {
       // 机器人 ID 已被其他已恢复空间占用时，仍然恢复这个空间的场景数据，只是不接管运行时。
       // 直接丢弃会让用户的历史测试空间在重启后凭空消失，而它的场景本身完全可读。
       if (!shouldBeActive) throw error
-      this.ctx.logger('onebot-sandbox').warn('%s\n%s', `AI 测试空间的机器人运行时不可用，已以停用状态恢复：${stored.id}`, errorDetail(error))
+      loggerOf(this.ctx, 'onebot-sandbox').warn('%s\n%s', `AI 测试空间的机器人运行时不可用，已以停用状态恢复：${stored.id}`, errorDetail(error))
       control = this.createControl(stored.id, stored.scene, false)
     }
     const record: SandboxTestSpaceRecord = {
@@ -358,7 +358,7 @@ export class SandboxTestSpaceService {
   }
 
   private queueTraceCleanup(spaceId: string): void {
-    const logger = this.ctx.logger('onebot-sandbox')
+    const logger = loggerOf(this.ctx, 'onebot-sandbox')
     this.traceCleanupQueue = this.traceCleanupQueue.then(async () => {
       await cleanupSpaceTraces({
         host: this.ctx,
@@ -374,7 +374,7 @@ export class SandboxTestSpaceService {
 
   private queuePersistenceTask(task: () => Promise<void>): void {
     this.persistenceQueue = this.persistenceQueue.then(task).catch((error) => {
-      this.ctx.logger('onebot-sandbox').error('%s\n%s', 'AI 测试空间持久化失败。', errorDetail(error))
+      loggerOf(this.ctx, 'onebot-sandbox').error('%s\n%s', 'AI 测试空间持久化失败。', errorDetail(error))
     })
   }
 

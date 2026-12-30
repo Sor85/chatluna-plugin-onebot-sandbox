@@ -17,7 +17,7 @@ const labelOf = (schema: Schema | undefined) => (schema?.meta as { label?: strin
 describe('插件持久化配置', () => {
   it('默认使用数据库模式，Database 不进入必需依赖', () => {
     // 默认值是 database，但 Database 不进 inject：数据库缺失时插件照常挂载，只是场景不落盘。
-    expect(inject).toEqual(['satori', 'chatluna_webui'])
+    expect(inject).toEqual(['satori', 'chatluna:webui'])
     if (!Config.dict) throw new Error('配置 Schema 缺少字段定义')
     expect(Config.dict.persistenceMode.meta.default).toBe('database')
     expect(Config.dict.sandboxIncomingBubbleStyle.meta.default).toBe('shadow')
@@ -52,10 +52,10 @@ describe('插件持久化配置', () => {
    * 根上下文里不存在 `chatluna_usage`。一旦有人把它写回服务声明，插件配置页就会长期显示
    * 「可选服务: chatluna_usage (未加载)」，而功能其实一直正常——纯展示性错误，别的测试不会变红。
    */
-  it('包元数据的服务声明与入口 inject 一致，Database、chatluna_config、tools 与 permissions 只作为可选服务出现', () => {
+  it('包元数据的服务声明与入口 inject 一致，Database、chatluna:config、tools 与 permissions 只作为可选服务出现', () => {
     const manifest = JSON.parse(readFileSync(resolve('package.json'), 'utf8'))
     expect(manifest.cordis.service.required).toEqual(inject)
-    expect(manifest.cordis.service.optional).toEqual(['chatluna_config', 'database', 'tools', 'permissions'])
+    expect(manifest.cordis.service.optional).toEqual(['chatluna:config', 'database', 'tools', 'permissions'])
   })
 
   it('场景消息保留上限可配置，且描述说明会丢弃历史消息', () => {

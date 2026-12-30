@@ -1,7 +1,7 @@
+import { baseDirOf, loggerOf } from '@chatluna/utils'
 import { errorDetail } from './error-detail'
 import type {} from 'koishi'
 import { onDispose, onStart } from './lifecycle'
-import { resolveBaseDir } from './base-dir'
 import { randomUUID } from 'node:crypto'
 import type { Context } from 'cordis'
 import { Random } from './random'
@@ -458,9 +458,9 @@ export class SandboxControlService {
     this.ownsMediaDirectory = !options.mediaDirectory && !this.persistence
     this.mediaDirectory = options.mediaDirectory ?? (
       this.persistence
-        ? resolve(resolveBaseDir(ctx), 'data/chatluna/onebot-sandbox/media')
+        ? resolve(baseDirOf(ctx), 'data/chatluna/onebot-sandbox/media')
         // 内存模式使用独立目录，避免与 Database 共享 media 目录互相回收。
-        : resolve(resolveBaseDir(ctx), 'data/chatluna/onebot-sandbox/ephemeral-media', randomUUID().replaceAll('-', ''))
+        : resolve(baseDirOf(ctx), 'data/chatluna/onebot-sandbox/ephemeral-media', randomUUID().replaceAll('-', ''))
     )
     this.mediaStorage = new SandboxMediaStorage(this.mediaDirectory, undefined, options.mediaMaxSize)
     // database 服务可能晚于本插件加载，构造时的可用性不可信；数据库模式的清理决策移到 ready 读取场景之后。
@@ -504,8 +504,8 @@ export class SandboxControlService {
       alignChannelAssignee: (input) => this.channelAssignee.align(input),
       // 投递模块只认 (消息, 异常) 两参；Cordis 4 的 Logger 会把 Error 格式化成 {}，这里显式带上堆栈。
       logger: {
-        warn: (message: string, error?: unknown) => ctx.logger.warn('%s\n%s', message, errorDetail(error)),
-        error: (message: string, error?: unknown) => ctx.logger.error('%s\n%s', message, errorDetail(error)),
+        warn: (message: string, error?: unknown) => loggerOf(ctx).warn('%s\n%s', message, errorDetail(error)),
+        error: (message: string, error?: unknown) => loggerOf(ctx).error('%s\n%s', message, errorDetail(error)),
       },
       eventConversations: this.inboundEventConversations,
     })
@@ -2428,7 +2428,7 @@ export class SandboxControlService {
     const reason = result.reason === 'missing-service'
       ? `等待 Koishi Database 服务 ${this.databaseReadyTimeoutMs}ms 后仍不可用`
       : result.error instanceof Error ? result.error.message : '数据库查询失败'
-    this.ctx.logger('onebot-sandbox').warn(`场景持久化暂不可用，已保留当前进程内场景且不会覆盖数据库：${reason}`)
+    loggerOf(this.ctx, 'onebot-sandbox').warn(`场景持久化暂不可用，已保留当前进程内场景且不会覆盖数据库：${reason}`)
   }
 
   private getMediaReferences(): Set<string> {

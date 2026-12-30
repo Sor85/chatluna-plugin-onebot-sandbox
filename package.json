@@ -52,7 +52,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@satorijs/core": "~4.6.1",
     "cosmokit": "^1.8.1",
-    "schemastery": "3.18.0",
+    "schemastery": "3.18.1",
     "yaml": "^2.9.1"
   },
   "peerDependencies": {
@@ -63,7 +63,9 @@
     "@chatluna/tool": ">=2.0.0-alpha.0",
     "@chatluna/transform-voice": ">=2.0.0-alpha.0",
     "@chatluna/ui-server": ">=2.0.0-alpha.0",
-    "cordis": "^4.0.0-rc.12"
+    "@chatluna/utils": ">=2.0.0-alpha.3",
+    "@cordisjs/spec": "1.0.0-rc.1",
+    "cordis": "4.0.0-rc.16"
   },
   "devDependencies": {
     "@chatluna/agent": "workspace:*",
@@ -83,13 +85,19 @@
     "@chatluna/ui-schema-registry": "workspace:*",
     "@chatluna/ui-server": "workspace:*",
     "@chatluna/ui-storage": "workspace:*",
-    "@cordisjs/plugin-database": "4.1.1",
-    "@cordisjs/plugin-server": "^1.7.0",
+    "@chatluna/utils": "workspace:*",
+    "@cordisjs/database": "4.2.0",
+    "@cordisjs/fs": "2.0.0-rc.3",
+    "@cordisjs/fs-node": "1.0.0-rc.1",
+    "@cordisjs/logger": "1.0.0-rc.0",
+    "@cordisjs/server": "2.0.0-rc.2",
+    "@cordisjs/spec": "1.0.0-rc.1",
     "@resvg/resvg-js": "2.6.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "animejs": "4.5.0",
-    "cordis": "4.0.0-rc.12",
+    "chatluna": "workspace:*",
+    "cordis": "4.0.0-rc.16",
     "fast-xml-parser": "^5.3.6",
     "lucide-react": "^1.31.0",
     "qface": "^1.4.1",
@@ -110,10 +118,10 @@
       ],
       "required": [
         "satori",
-        "chatluna_webui"
+        "chatluna:webui"
       ],
       "optional": [
-        "chatluna_config",
+        "chatluna:config",
         "database",
         "tools",
         "permissions"

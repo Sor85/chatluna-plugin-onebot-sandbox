@@ -43,10 +43,10 @@ function toApiError(error: unknown): unknown {
 export function createWebuiRegistrar(ctx: Context): SandboxConsoleRegistrar {
   const signal: SandboxSignal = { scenes: {}, mcpRunning: false, startedAt: Date.now() }
   let tick = 0
-  ctx.chatluna_webui.state(SIGNAL_STATE, { get: () => signal })
+  ctx.chatluna.webui.state(SIGNAL_STATE, { get: () => signal })
   return {
     addEntry() {
-      return ctx.chatluna_webui.addEntry({
+      return ctx.chatluna.webui.addEntry({
         baseUrl: import.meta.url,
         source: '../client/index.ts',
         bundle: '../dist/client.js',
@@ -61,7 +61,7 @@ export function createWebuiRegistrar(ctx: Context): SandboxConsoleRegistrar {
         }
       }
       // 契约逐端点的签名已由 registerConsole 约束；这里只做错误映射，统一以宽签名登记。
-      return ctx.chatluna_webui.action(event, {}, handler as never)
+      return ctx.chatluna.webui.action(event, {}, handler as never)
     },
     broadcast<Channel extends keyof SandboxConsoleBroadcasts>(type: Channel, body: SandboxConsoleBroadcasts[Channel]) {
       if (type === 'onebot-sandbox.scene-mutated') {
@@ -70,7 +70,7 @@ export function createWebuiRegistrar(ctx: Context): SandboxConsoleRegistrar {
       } else {
         signal.mcpRunning = (body as SandboxConsoleBroadcasts['onebot-sandbox.mcp-activity']).running
       }
-      ctx.chatluna_webui.refresh(SIGNAL_STATE)
+      ctx.chatluna.webui.refresh(SIGNAL_STATE)
     },
   }
 }

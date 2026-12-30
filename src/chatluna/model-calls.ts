@@ -131,7 +131,7 @@ export class SandboxChatLunaModelCalls implements SandboxModelCallReader {
     const agent = readRecord(agents ? (agents.get as (id: string) => unknown).call(agents, sessionId) : undefined)
     const session = readRecord(agent?.session)
     if (typeof session?.getStore === 'function') return (session.getStore as () => SessionStore).call(session)
-    const store = findChatLunaRuntime(this.host, 'session_store', (service) => (
+    const store = findChatLunaRuntime(this.host, 'chatluna:session_store', (service) => (
       typeof service.read === 'function' && typeof service.head === 'function' ? service : undefined
     ))
     if (!store) throw new SandboxChatLunaError('unavailable', 'ChatLuna 的会话存储没有加载，读不到模型调用')

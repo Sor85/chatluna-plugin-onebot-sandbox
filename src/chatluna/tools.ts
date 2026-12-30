@@ -1,3 +1,4 @@
+import { loggerOf } from '@chatluna/utils'
 import type { Context } from 'cordis'
 import type {} from '@chatluna/tool'
 import type { ToolDefinition } from '@chatluna/tool'
@@ -40,7 +41,7 @@ export function registerSandboxBotTools(ctx: Context, mcp: SandboxMcpService, co
   ctx.inject(['tools'], (inner) => {
     const tools = caller.listTools()
     for (const tool of tools) inner.tools.define(toToolDefinition(tool, (name) => caller.describeTool(name), (name, args) => caller.callTool(name, args)))
-    inner.logger('onebot-sandbox').info('registered %d bot tools (%s)', tools.length, caller.scopes.join(', '))
+    loggerOf(inner, 'onebot-sandbox').info('registered %d bot tools (%s)', tools.length, caller.scopes.join(', '))
   })
 }
 

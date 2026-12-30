@@ -1,3 +1,4 @@
+import { loggerOf } from '@chatluna/utils'
 import { errorDetail } from '../error-detail'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -796,7 +797,7 @@ export class SandboxMcpService {
     if (error instanceof SandboxMcpError) return error
     if (error instanceof SandboxSpaceNotFoundError) return new SandboxMcpError('space_not_found', error.message, false, '请调用 list_test_spaces 确认空间标识。')
     if (error instanceof SandboxDomainError) return new SandboxMcpError('domain_error', error.message)
-    this.ctx.logger('onebot-sandbox').error('%s\n%s', `MCP 工具 ${tool} 抛出未预期异常。`, errorDetail(error))
+    loggerOf(this.ctx, 'onebot-sandbox').error('%s\n%s', `MCP 工具 ${tool} 抛出未预期异常。`, errorDetail(error))
     return new SandboxMcpError('internal_error', '工具调用发生未预期异常，详情见 Koishi 日志。', false, '请携带错误信封里的 traceId 反馈该缺陷。')
   }
 
@@ -1071,7 +1072,7 @@ export class SandboxMcpService {
       // 只记文件路径与失败原因，不记文件内容——内容里带明文 Token。
       this.credentials = []
       if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-        this.ctx.logger('onebot-sandbox').warn('%s\n%s', `测试凭证文件读取失败，已回到无有效凭证：${this.credentialFile}`, errorDetail(error))
+        loggerOf(this.ctx, 'onebot-sandbox').warn('%s\n%s', `测试凭证文件读取失败，已回到无有效凭证：${this.credentialFile}`, errorDetail(error))
       }
     }
   }

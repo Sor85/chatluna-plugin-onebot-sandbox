@@ -120,7 +120,7 @@ export class SandboxChatLunaPresets implements SandboxPresetEditor {
   constructor(private host: unknown, private editablePresets: readonly string[]) {}
 
   private presets(): PresetsServiceLike {
-    const service = findChatLunaRuntime(this.host, 'presets', (candidate) => (
+    const service = findChatLunaRuntime(this.host, 'chatluna:presets', (candidate) => (
       typeof candidate.list === 'function' && typeof candidate.save === 'function' ? candidate : undefined
     ))
     if (!service) throw new SandboxChatLunaError('unavailable', 'ChatLuna 的预设服务没有加载')
@@ -128,7 +128,7 @@ export class SandboxChatLunaPresets implements SandboxPresetEditor {
   }
 
   private routing(): RoutingServiceLike {
-    const service = findChatLunaRuntime(this.host, 'routing', (candidate) => (
+    const service = findChatLunaRuntime(this.host, 'chatluna:routing', (candidate) => (
       typeof candidate.save === 'function' && typeof candidate.rules === 'function' ? candidate : undefined
     ))
     if (!service) throw new SandboxChatLunaError('unavailable', 'ChatLuna 的路由服务没有加载')
@@ -163,7 +163,7 @@ export class SandboxChatLunaPresets implements SandboxPresetEditor {
   }
 
   private assignments(): SandboxPresetAssignment[] {
-    const routing = findChatLunaRuntime(this.host, 'routing', (candidate) => (typeof candidate.rules === 'function' ? candidate : undefined))
+    const routing = findChatLunaRuntime(this.host, 'chatluna:routing', (candidate) => (typeof candidate.rules === 'function' ? candidate : undefined))
     if (!routing) return []
     return (routing as unknown as RoutingServiceLike).rules().flatMap((rule) => {
       if (rule.by !== RULE_WRITER || !rule.id.startsWith(RULE_PREFIX)) return []
@@ -284,12 +284,12 @@ function readSelected(doc: Record<string, unknown>): string[] {
  * 写进插件的 `inject` 会让被测插件每次重载都连带重建沙盒。
  */
 export function registerEditablePresetChoices(ctx: Context): void {
-  ctx.inject(['schemas'], (inner) => {
-    inner.schemas.define(EDITABLE_PRESETS_SCHEMA, ({ doc }) => {
-      const presets = findChatLunaRuntime(ctx, 'presets', (service) => (typeof service.list === 'function' ? service : undefined))
+  ctx.inject(['chatluna:schemas'], (inner) => {
+    inner.chatluna.schemas.define(EDITABLE_PRESETS_SCHEMA, ({ doc }) => {
+      const presets = findChatLunaRuntime(ctx, 'chatluna:presets', (service) => (typeof service.list === 'function' ? service : undefined))
       const records = presets ? (presets.list as () => PresetRecordLike[]).call(presets) : []
       return editablePresetChoices(records, readSelected(doc))
     })
-    inner.on('presets/change', () => inner.schemas.invalidate(EDITABLE_PRESETS_SCHEMA))
+    inner.on('presets/change', () => inner.chatluna.schemas.invalidate(EDITABLE_PRESETS_SCHEMA))
   })
 }

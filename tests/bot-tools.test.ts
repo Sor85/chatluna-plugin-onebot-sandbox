@@ -34,7 +34,7 @@ function createService() {
 function createToolHost() {
   const defined: ToolDefinition<unknown>[] = []
   const injected: string[][] = []
-  const inner = { tools: { define: (definition: ToolDefinition<unknown>) => { defined.push(definition); return () => {} } }, logger: () => ({ info() {} }) }
+  const inner = { tools: { define: (definition: ToolDefinition<unknown>) => { defined.push(definition); return () => {} } }, get: () => undefined }
   const host = { inject: (deps: string[], callback: (ctx: unknown) => void) => { injected.push(deps); callback(inner) } }
   return { ctx: host as unknown as Context, defined, injected }
 }

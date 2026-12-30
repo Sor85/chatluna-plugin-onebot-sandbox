@@ -148,7 +148,7 @@ export interface ChatLunaChatRuntime {
   resolve(identity: SandboxRouteIdentity): Readonly<Record<string, unknown>>
   /** 已注册的激活判定器（`ctx.chat.activationDeciders()`）。 */
   deciders(): readonly SandboxActivationDecider[]
-  /** 全部路由规则（`ctx.routing.rules()`），用来判断有没有按调用方没给出的那一维写的覆盖。 */
+  /** 全部路由规则（`ctx.chatluna.routing.rules()`），用来判断有没有按调用方没给出的那一维写的覆盖。 */
   rules(): readonly SandboxRoutingRule[]
   /** 按预设 ID 取它的 `nick`；预设没加载或没配昵称时是空数组。 */
   readPresetNicknames(presetId: string): string[]
@@ -168,9 +168,9 @@ export function readSandboxResponderRuntimes(host: unknown): SandboxResponderRun
   const chat = findChatLunaRuntime(host, 'chat', (service) => (
     typeof service.binding === 'function' && typeof service.activationDeciders === 'function' ? service : undefined
   ))
-  const routing = findChatLunaRuntime(host, 'routing', (service) => (typeof service.rules === 'function' ? service : undefined))
+  const routing = findChatLunaRuntime(host, 'chatluna:routing', (service) => (typeof service.rules === 'function' ? service : undefined))
   if (!chat || !routing) return {}
-  const presets = findChatLunaRuntime(host, 'presets', (service) => (typeof service.get === 'function' ? service : undefined))
+  const presets = findChatLunaRuntime(host, 'chatluna:presets', (service) => (typeof service.get === 'function' ? service : undefined))
   return {
     chat: {
       resolve: (identity) => {
