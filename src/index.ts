@@ -9,6 +9,7 @@ import type {} from '@chatluna/ui-server'
 import type {} from '@cordisjs/database'
 import { DEFAULT_MEDIA_MAX_SIZE, MEBIBYTE } from './media-limits'
 import { createWebuiRegistrar } from './webui'
+import { VoiceCodec } from '@chatluna/transform-voice'
 import { registerConsole } from './console'
 import { registerSettings } from './settings'
 import {
@@ -376,7 +377,7 @@ export function apply(ctx: Context, config: Config) {
     sandboxAccentColor: config.sandboxAccentColor,
     sandboxMarkRecalledMessages: config.sandboxMarkRecalledMessages,
   }
-  registerConsole(createWebuiRegistrar(ctx), control, appearance, endpoint, testSpaces, presets)
+  registerConsole(createWebuiRegistrar(ctx), control, appearance, endpoint, testSpaces, presets, new VoiceCodec(ctx))
   registerSettings(ctx, Settings, 'chatluna-plugin-onebot-sandbox')
   registerEditablePresetChoices(ctx)
   onStart(ctx, async () => {

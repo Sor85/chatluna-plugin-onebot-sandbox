@@ -1,10 +1,16 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { VoiceCodec } from '@chatluna/transform-voice'
+import { Context } from 'cordis'
 import { encode } from 'silk-wasm'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { SandboxMediaStorage } from '../src/media-storage'
 import { withAudioPreview } from '../src/media-preview'
+
+const ctx = new Context()
+const codec = new VoiceCodec(ctx)
+afterAll(() => ctx.fiber.dispose())
 
 const directories: string[] = []
 afterEach(async () => { await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true }))) })
@@ -33,7 +39,7 @@ describe('SILK 媒体与浏览器预览', () => {
   it('只在响应中增加 16 kHz 单声道 WAV，不修改原始媒体', async () => {
     const { storage, media, input } = await fixture()
     const original = storage.read(media)
-    const response = await withAudioPreview(original)
+    const response = await withAudioPreview(original, codec)
     expect(response.dataBase64).toBe(input.dataBase64)
     expect(response.id).toBe(media.id)
     expect(response.mimeType).toBe('audio/silk')
@@ -55,13 +61,13 @@ describe('SILK 媒体与浏览器预览', () => {
       // 不是 SILK 的音频保留声明的类型，不能因异步识别被误标成 audio/silk。
       expect(media.mimeType).toBe(mimeType)
       const content = storage.read(media)
-      expect(await withAudioPreview(content)).toBe(content)
+      expect(await withAudioPreview(content, codec)).toBe(content)
     }
   })
 
   it('损坏的 SILK 明确报错，不返回伪 WAV', async () => {
     const { storage } = await fixture()
     const media = await storage.save({ fileName: 'broken.silk', mimeType: 'audio/silk', dataBase64: Buffer.from('broken').toString('base64') })
-    await expect(withAudioPreview(storage.read(media))).rejects.toThrow('SILK 语音内容无效')
+    await expect(withAudioPreview(storage.read(media), codec)).rejects.toThrow('SILK 语音内容无效')
   })
 })

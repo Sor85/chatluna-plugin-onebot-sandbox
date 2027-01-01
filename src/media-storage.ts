@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { isVoiceIn } from '@chatluna/transform-voice'
+import { isSilk } from '@chatluna/transform-voice'
 import { basename, resolve } from 'node:path'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import type { SandboxMedia, SandboxMediaContent, SandboxMediaType } from './types'
@@ -99,7 +99,7 @@ export class SandboxMediaStorage {
   async save(input: MediaInput): Promise<SandboxMedia> {
     const { media, content } = this.prepare(input)
     // 实际是 SILK 的音频统一规范为 audio/silk，不论声明的是哪种音频类型。
-    if (media.type === 'audio' && await isVoiceIn('silk', content, media.mimeType)) media.mimeType = 'audio/silk'
+    if (media.type === 'audio' && isSilk(content)) media.mimeType = 'audio/silk'
     return this.persist(media, content)
   }
 

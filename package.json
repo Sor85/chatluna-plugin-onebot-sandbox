@@ -1,6 +1,6 @@
 {
   "name": "chatluna-plugin-onebot-sandbox",
-  "version": "1.2.11",
+  "version": "1.2.12",
   "description": "在 WebUI 中模拟 QQ（OneBot v11）环境，测试 ChatLuna 及其插件在私聊、群聊中的行为",
   "type": "module",
   "license": "MIT",
@@ -35,7 +35,8 @@
     "lib",
     "dist",
     "client",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=24.0.0"
@@ -61,7 +62,7 @@
     "@chatluna/server": ">=2.0.0-alpha.0",
     "@chatluna/session": ">=2.0.0-alpha.0",
     "@chatluna/tool": ">=2.0.0-alpha.0",
-    "@chatluna/transform-voice": ">=2.0.0-alpha.0",
+    "@chatluna/transform-voice": ">=2.0.0-alpha.4",
     "@chatluna/ui-server": ">=2.0.0-alpha.0",
     "@chatluna/utils": ">=2.0.0-alpha.3",
     "@cordisjs/spec": "1.0.0-rc.1",

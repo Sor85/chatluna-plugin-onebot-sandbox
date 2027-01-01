@@ -1,4 +1,5 @@
 import { listConversationIds } from './conversation-resolution'
+import type { VoiceCodec } from '@chatluna/transform-voice'
 import { withAudioPreview } from './media-preview'
 import { SandboxChatLunaError } from './chatluna/runtime'
 import type { SandboxPresetEditor } from './chatluna/presets'
@@ -104,6 +105,7 @@ export function registerConsole(
   endpoint?: SandboxConsoleTestEndpoint,
   testSpaces?: SandboxTestSpaceService,
   presets?: SandboxPresetEditor,
+  voiceCodec?: VoiceCodec,
 ) {
   console.addEntry()
 
@@ -292,7 +294,7 @@ export function registerConsole(
   })
   registerListener('onebot-sandbox.media-content', async (input) => {
     const content = (await resolveReadyControl(input, false)).getMediaContent(assertInteractionInput(withoutSpaceId(input)) as GetMediaContentInput)
-    return withAudioPreview(content)
+    return voiceCodec ? withAudioPreview(content, voiceCodec) : content
   })
   registerListener('onebot-sandbox.set-group-announcement', async (input) => {
     (await resolveReadyControl(input, true)).setGroupAnnouncement(assertInteractionInput(withoutSpaceId(input)) as SetGroupAnnouncementInput)
