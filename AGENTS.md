@@ -4,7 +4,7 @@ ChatLuna v2 外部插件：在 WebUI 中提供模拟 QQ（OneBot v11）环境，
 
 ## 位置与依赖
 
-- 本仓库（`chatluna/chatluna-plugin-onebot-sandbox`）是插件的唯一源码，独立管理 git。`@chatluna/*` 目前未发布到 npm，只能在 ChatLuna v2 仓库（`chatluna-v2-mirror`）里以 workspace 成员 `external/onebot-sandbox` 的身份解析、构建和运行。
+- 本仓库（`chatluna/chatluna-plugin-onebot-sandbox`）是插件的唯一源码，独立管理 git。插件在 ChatLuna v2 仓库（`chatluna-v2-mirror`）里以 workspace 成员 `external/onebot-sandbox` 的身份解析、构建和运行。
 - 源码经 `scripts/sync-to-v2.mjs` 单向同步到 `external/onebot-sandbox`（`node scripts/sync-to-v2.mjs --once` 同步一次，`node scripts/sync-to-v2.mjs` 持续监听；本仓库没有安装依赖，用 node 直接运行，不经 yarn）。副本根目录下的 `node_modules`、`lib`、`dist`、`data` 只属于副本，同步既不覆盖也不删除；其余文件以本仓库为准，在副本里直接改会被下一次同步覆盖，所以只在本仓库里改。v2 仓库位置默认 `../../chatluna-v2-mirror`，可用 `CHATLUNA_V2_ROOT` 覆盖。
 - 依赖范围：`@chatluna/*` 在 devDependencies 用 `workspace:*`，peerDependencies 用 `>=2.0.0-alpha.0`。
 - 遵循 v2 外部插件规范，但不受 v2 仓库 lint（`verify-layout`/`verify-refs`/`verify-gates` 跳过 `external/`）约束；协议为 MIT。
@@ -18,6 +18,7 @@ ChatLuna v2 外部插件：在 WebUI 中提供模拟 QQ（OneBot v11）环境，
 - `client/`：React 前端。`workspace/` 是状态（`store.ts`）与上下文，`chat/` 是 WebQQ 三栏，`environment/` 是实体编辑与环境管理页，`onebot-debug/`、`test-call/` 是两个记录工作台（共用 `records/record-layout.tsx`），`mcp/` 是测试凭证与能力目录，`settings/` 是插件设置页，`test-space/` 是 AI 测试空间（总览、缩略图、被控覆盖层）；`webqq/` 等目录是从源插件原样移植的纯逻辑模块。
 - `scripts/sync-to-v2.mjs`：把源码同步到 v2 开发仓库的副本。
 - `scripts/generate-builtin-avatars.mjs`：把保留的 SVG 源生成为 512px PNG 数据模块；只在维护头像时运行。
+- 发布到 npm 由 GitHub Actions 完成：推送 `v<版本>` 标签触发 `.github/workflows/publish.yml`，流程在 `sor85-chatluna-plugins/plugin-ci`。发版在 `CHANGELOG.md` 写「## 未发布」段落并提交推送后，运行 `node ../plugin-ci/scripts/release.mjs .`。`scripts/publish.mjs` 只用于 `--dry-run` 演练或 Actions 不可用时的应急发布：它发布后也会推送标签，会再触发一次 Actions 并因版本已存在而失败。
 - `scripts/publish.mjs`：在本机构建并发布到 npm，见「发布」。
 - `tests/`：vitest。`helpers/app.ts` 是 Cordis 4 + Koishi 兼容层的测试宿主；ChatLuna 的回合事件经 `helpers/chatluna-state-broadcast.ts` 按 v2 的 `chat/receive` 与 `chatluna/agent-status` 形状广播。
 
@@ -82,7 +83,6 @@ ChatLuna v2 外部插件：在 WebUI 中提供模拟 QQ（OneBot v11）环境，
 ## 发布
 
 - 发布在本机执行 `node scripts/publish.mjs`，`--dry-run` 只演练不发布，账号开了两步验证时加 `--otp=<验证码>`。不经 yarn：本仓库没有 `yarn.lock`，Yarn 4 会把它当成未安装的项目，在启动脚本前就报错。没有交互式终端时，npm 不会等待浏览器授权，直接以 `EOTP` 退出，所以验证码要用 `--otp` 传入。npm 收到发布后可能先建一个 `0.0.0-stage` 占位版本，经分段发布处理完才出现正式版本；确认 `latest` 指向新版本之前，不要判定为发布失败。脚本要求工作区干净、提交已推送、npm 已登录、`v<版本>` tag 不存在；它会同步到 v2 副本，清空 `lib`、`dist` 与 `tsconfig.tsbuildinfo` 后执行 `yarn yakumo build onebot-sandbox`，再跑 vitest、用 `yarn pack` 打包、解压后从目录 `npm publish`，最后给当前提交打 `v<版本>` tag 并推送。发版前只需修改 `package.json` 的 `version` 并提交推送。
-- 不在 CI 里发布：v2-mirror 是私有仓库，公开仓库的 Actions 要检出它，就得在 Secret 里放一个能读私有仓库的 PAT。等 v2 公开、`@chatluna/*` 发布到 npm 后，再改用 GitHub Actions 经 npm Trusted Publishing（OIDC）发布。
 - 必须先清空 `lib`/`dist`：同步脚本从不清理产物，副本里残留着已删除模块的声明文件，直接打包会把它们一起发出去；`tsconfig.tsbuildinfo` 要一起删，否则 tsc 按增量信息认为产物已是最新，`lib` 里只剩 rolldown 产出的 `index.js`，没有类型声明。必须用 `yarn pack` 打包：它会把 `workspace:*` 改写成具体版本，npm 不会。打好的包要解压后从目录发布：npm 只在发布目录时把 README 写进版本元数据的 `readme` 字段（`@npmcli/package-json` 的 prepare），直接发布 tgz 时走 `pacote.manifest`，该字段为空，ChatLuna 插件市场详情页读的正是它，会显示「暂无说明」。
 - `package.json` 的 `repository` 指向 `sor85-chatluna-plugins/chatluna-plugin-onebot-sandbox`；以后改用 Trusted Publishing 时，provenance 校验要求它与发布所在的仓库一致。
 
